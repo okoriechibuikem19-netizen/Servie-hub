@@ -25,3 +25,20 @@ dist-ssr
 
 .preview-*/
 artifacts/
+
+# Test browser profiles and stray OS caches (keep out of the repo)
+.preview-*/
+Microsoft/
+
+# Spring Boot backend build output and IDE files
+backend/target/
+backend/.mvn/wrapper/maven-wrapper.jar
+backend/*.iml
+
+# Secrets: never commit environment files (keep a committed .env.example instead)
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
