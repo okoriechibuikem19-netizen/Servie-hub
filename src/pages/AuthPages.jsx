@@ -1,0 +1,40 @@
+import { useRef, useState } from 'react'
+import { ArrowRight, BriefcaseBusiness, Eye, EyeOff, UserRound } from 'lucide-react'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/authState.js'
+import { getOwnedProvider } from '../services/api.js'
+
+function safeDestination(value) { return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !/^\/(login|register)(?:[/?#]|$)/.test(value) ? value : '' }
+export function RegisterPage() { return <AuthForm registering /> }
+export function LoginPage() { return <AuthForm /> }
+function AuthForm({ registering = false }) {
+  const { user, register, login } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [values, setValues] = useState({ fullName: '', email: location.state?.email || '', password: '', confirmation: '', intent: 'customer' })
+  const [showPassword, setShowPassword] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const lock = useRef(false)
+  const [alreadySignedIn] = useState(() => Boolean(user))
+  const from = safeDestination(location.state?.from)
+  if (user && alreadySignedIn) return <Navigate to={from || (user.intent === 'provider' ? '/provider' : '/bookings')} replace />
+  function change(event) { setValues((current) => ({ ...current, [event.target.name]: event.target.value })); setError('') }
+  async function submit(event) {
+    event.preventDefault()
+    if (lock.current) return
+    lock.current = true; setBusy(true); setError('')
+    try {
+      if (registering) {
+        const account = await register(values)
+        navigate('/login', { replace: true, state: { message: 'Account created. Log in to continue.', email: account.email, from } })
+      } else {
+        const account = await login(values)
+        const profile = await getOwnedProvider()
+        navigate(from || (account.intent === 'provider' ? (profile ? '/provider' : '/join-provider') : '/bookings'), { replace: true })
+      }
+    } catch (problem) { setError(problem.message || 'Please try again.') }
+    finally { lock.current = false; setBusy(false) }
+  }
+  return <main className="page-shell auth-page fade-in"><section className="auth-intro"><span className="eyebrow">YOUR NEXT CONNECTION</span><h1>{registering ? 'Good help starts here.' : 'Welcome back.'}</h1><p>{registering ? 'Find the right person for your next project, or bring your skills to customers across Nigeria.' : 'Pick up where you left off. Your requests and your next opportunity are waiting.'}</p><Link to="/providers" className="auth-browse">Explore services <ArrowRight size={16} /></Link></section><section className="panel auth-panel" aria-labelledby="auth-heading"><h2 id="auth-heading">{registering ? 'Create your account' : 'Log in to Service Hub'}</h2><p className="muted">{registering ? 'One account. Room for all your plans.' : 'Enter the details you registered with.'}</p>{!registering && location.state?.message && <p className="notice" role="status">{location.state.message}</p>}<form onSubmit={submit} aria-busy={busy}>{registering && <fieldset className="auth-intent"><legend>How will you start?</legend>{[['customer', 'I’m looking for a service', UserRound], ['provider', 'I provide services', BriefcaseBusiness]].map(([value, label, Icon]) => <label key={value} className={values.intent === value ? 'selected' : ''}><input type="radio" name="intent" value={value} checked={values.intent === value} onChange={change} /><Icon size={20} /><span>{label}</span></label>)}</fieldset>}{registering && <label className="form-field">Full name<input name="fullName" autoComplete="name" required minLength={2} maxLength={100} value={values.fullName} onChange={change} /></label>}<label className="form-field">Email address<input name="email" type="email" autoComplete="email" required maxLength={254} value={values.email} onChange={change} /></label><label className="form-field">Password<span className="auth-password"><input name="password" type={showPassword ? 'text' : 'password'} autoComplete={registering ? 'new-password' : 'current-password'} required minLength={registering ? 8 : undefined} maxLength={128} value={values.password} onChange={change} aria-describedby={registering ? 'password-help' : undefined} /><button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((current) => !current)}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></span></label>{registering && <><p className="form-help" id="password-help">Use 8–128 characters, including a letter and a number.</p><label className="form-field">Confirm password<input name="confirmation" type={showPassword ? 'text' : 'password'} autoComplete="new-password" required maxLength={128} value={values.confirmation} onChange={change} /></label></>}{error && <p className="small-error" role="alert">{error}</p>}<button className="button button-primary auth-submit" type="submit" disabled={busy}>{busy ? (registering ? 'Creating account…' : 'Logging in…') : (registering ? 'Register' : 'Login')} <ArrowRight size={16} /></button></form><p className="auth-switch">{registering ? 'Already have an account?' : 'New to Service Hub?'} <Link to={registering ? '/login' : '/register'} state={{ from }}>{registering ? 'Log in' : 'Register'}</Link></p></section></main>
+}

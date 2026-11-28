@@ -1,0 +1,16 @@
+import { useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { ArrowRight, MessageSquare } from 'lucide-react'
+import { submitContactMessage } from '../services/api.js'
+
+export default function ContactPage() {
+  const [params] = useSearchParams()
+  const [values, setValues] = useState({ name: '', email: '', message: '', requestId: params.get('request') || '' })
+  const [errors, setErrors] = useState({})
+  const [busy, setBusy] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const lock = useRef(false)
+  function change(key, value) { setValues((current) => ({ ...current, [key]: value })); setErrors((current) => ({ ...current, [key]: '' })); setSaved(false) }
+  async function submit(event) { event.preventDefault(); if (lock.current) return; const next = {}; if (!values.name.trim()) next.name = 'Enter your name.'; if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) next.email = 'Enter a valid email address.'; if (values.message.trim().length < 10) next.message = 'Write at least 10 characters.'; setErrors(next); if (Object.keys(next).length) return; lock.current = true; setBusy(true); try { await submitContactMessage(values); setSaved(true) } catch (problem) { setErrors({ submit: problem.message }) } finally { lock.current = false; setBusy(false) } }
+  return <main className="page-shell fade-in contact-page"><div className="contact-intro"><span className="eyebrow"><MessageSquare size={16} />Contact us</span><h1>Let's make the next step clearer.</h1><p>Questions about Service Hub, a request or a connection? Leave the details below.</p><div className="notice">Development-only form: submissions are saved in this browser. Delivery to the Origin Labs team is not connected yet.</div><Link className="text-link" to="/bookings">Manage my requests <ArrowRight size={16} /></Link></div><form className="contact-form panel" onSubmit={submit} noValidate><h2>What can we help with?</h2>{[['name', 'Your name'], ['email', 'Email address'], ['requestId', 'Request reference (optional)']].map(([key, label]) => <label className="form-field" key={key}><span className="field-label">{label}</span><input name={key} value={values[key]} type={key === 'email' ? 'email' : 'text'} autoComplete={key === 'requestId' ? 'off' : key} maxLength={200} aria-invalid={Boolean(errors[key])} onChange={(event) => change(key, event.target.value)} />{errors[key] && <span className="field-error" role="alert">{errors[key]}</span>}</label>)}<label className="form-field"><span className="field-label">Your message</span><textarea name="message" value={values.message} maxLength={2000} aria-invalid={Boolean(errors.message)} onChange={(event) => change('message', event.target.value)} placeholder="Tell us what happened or what you would like to know" />{errors.message && <span className="field-error" role="alert">{errors.message}</span>}</label>{errors.submit && <p className="small-error" role="alert">{errors.submit}</p>}{saved && <div className="notice" role="status">Saved locally for this development demo. Your message has not been sent to the team.</div>}<button className="button button-primary" disabled={busy}>{busy ? 'Saving...' : 'Save message locally'} <ArrowRight size={16} /></button></form></main>
+}

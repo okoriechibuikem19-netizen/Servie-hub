@@ -1,0 +1,39 @@
+import { AuthProvider } from './context/AuthContext.jsx'
+import RequireAuth from './components/RequireAuth.jsx'
+import DemoProviderWorkspace from './pages/DemoProviderWorkspace.jsx'
+import { RegisterPage, LoginPage } from './pages/AuthPages.jsx'
+import ContactPage from './pages/ContactPage.jsx'
+import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
+import SiteLayout from './components/SiteLayout.jsx'
+import HomePage from './pages/HomePage.jsx'
+import ProvidersPage from './pages/ProvidersPage.jsx'
+import ProviderProfilePage from './pages/ProviderProfilePage.jsx'
+import { BookingFormPage, BookingConfirmationPage, BookingsPage } from './pages/BookingPages.jsx'
+import ProviderWorkspacePage from './pages/ProviderWorkspaceManager.jsx'
+import JoinProviderPage from './pages/JoinProviderPage.jsx'
+
+export default function App() {
+  return (
+    <BrowserRouter><AuthProvider>
+      <Routes>
+        <Route element={<SiteLayout />}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/providers" element={<ProvidersPage />} />
+          <Route path="/providers/:id" element={<ProviderProfilePage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/contact" element={<ContactPage />} />
+          <Route element={<RequireAuth />}>
+          <Route path="/book/:providerId" element={<BookingFormPage />} />
+          <Route path="/booking-confirmation/:id" element={<BookingConfirmationPage />} />
+          <Route path="/bookings" element={<BookingsPage />} />
+          <Route path="/provider" element={<ProviderWorkspacePage />} />
+          <Route path="/demo-provider" element={<DemoProviderWorkspace />} />
+          <Route path="/join-provider" element={<JoinProviderPage />} />
+          </Route>
+          <Route path="*" element={<main className="page-shell"><div className="empty-state"><h1>Page not found</h1><p>That Service Hub page does not exist.</p><Link className="button button-primary" to="/">Go home</Link></div></main>} />
+        </Route>
+      </Routes>
+    </AuthProvider></BrowserRouter>
+  )
+}

@@ -1,0 +1,175 @@
+import assert from 'node:assert/strict'
+import { beforeEach, test } from 'node:test'
+import * as auth from '../src/services/auth.js'
+import * as api from '../src/services/api.js'
+Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true })
+const stored = new Map()
+const sessions = new Map()
+const storage = (map) => ({ getItem: (key) => map.get(key) ?? null, setItem: (key, value) => map.set(key, value), removeItem: (key) => map.delete(key) })
+globalThis.window = { localStorage: storage(stored), sessionStorage: storage(sessions), setTimeout: (fn) => fn() }
+beforeEach(() => { stored.clear(); sessions.clear() })
+const password = 'DemoPass123'
+async function account(email, intent = 'customer', fullName = 'Maxwell Obi') {
+  const user = await auth.register({ fullName, email, password, confirmation: password, intent })
+  await auth.login({ email, password })
+  return user
+}
+const login = (email) => auth.login({ email, password })
+async function tutor(email = 'tutor@example.com') {
+  const owner = await account(email, 'provider', 'Tutor Example')
+  const profile = await api.createProvider({ phone: '08019998888', displayName: 'Demo Tuition', category: 'Maths tutor', introduction: 'Individual algebra lessons', state: 'Lagos', baseArea: 'Yaba', services: [{ category: 'Maths tutor', name: 'Maths lesson', description: 'Algebra support', pricingType: 'fixed', price: 10000 }] })
+  await api.publishProvider(profile.id)
+  return { owner, profile }
+}
+const payload = (providerId) => ({ providerId, service: 'Maths lesson', serviceCategory: 'Maths tutor', customerName: 'Maxwell Obi', phone: '08012345678', email: 'maxwell@example.com', address: '17 Private Street', state: 'Lagos', area: 'Yaba', description: 'Algebra for Maxwell Obi. Email maxwell@example.com.', answers: { subject: 'Algebra', studentLevel: 'Junior secondary', lessonFormat: 'In-person', preferredSchedule: 'Saturday mornings' } })
+
+test('registration validation, case-insensitive duplicates, generic login errors and session persistence', async () => {
+  await assert.rejects(auth.register({ fullName: '', email: 'bad' }), /full name/)
+  await assert.rejects(auth.register({ fullName: 'Test User', email: 'test@example.com', password: 'short', confirmation: 'short', intent: 'customer' }), /8–128/)
+  await assert.rejects(auth.register({ fullName: 'Test User', email: 'test@example.com', password, confirmation: 'different', intent: 'customer' }), /match/)
+  const values = { fullName: 'Maxwell Obi', email: 'Maxwell@Example.com', password, confirmation: password, intent: 'customer' }
+  const user = await auth.register(values)
+  assert.equal(auth.getCurrentUser(), null)
+  await assert.rejects(auth.register({ ...values, email: 'MAXWELL@example.COM' }), /already registered/)
+  const raw = stored.get('service-hub-accounts-v1')
+  assert.equal(raw.includes(password), false)
+  assert.equal(JSON.parse(raw)[0].salt.length, 32)
+  assert.equal(JSON.parse(raw)[0].passwordHash.length, 64)
+  assert.deepEqual(await login('maxwell@example.com'), user)
+  const refreshed = await import('../src/services/auth.js?refresh')
+  assert.equal(refreshed.getCurrentUser().id, user.id)
+  const errors = []
+  for (const email of ['maxwell@example.com', 'missing@example.com']) {
+    try { await auth.login({ email, password: 'wrong123' }) } catch (error) { errors.push(error.message) }
+  }
+  assert.equal(errors[0], errors[1])
+  auth.logout()
+  assert.equal(auth.getCurrentUser(), null)
+  assert.equal(sessions.size, 0)
+  await assert.rejects(api.getBookings(), /Log in/)
+})
+
+test('owned requests, safe previews, free availability, paid communication and independent accounts', async () => {
+  const { profile } = await tutor()
+  const customer = await account('maxwell@example.com')
+  const item = await api.createBooking({ ...payload(profile.id), customerId: 'forged' })
+  assert.equal(item.customerId, customer.id)
+  assert.equal(item.status, 'pending')
+  await assert.rejects(api.getRequestContact(item.id, { role: 'customer' }), /only after/)
+  await assert.rejects(api.getProviderRequests(profile.id), /another account/)
+  await login('tutor@example.com')
+  const preview = (await api.getProviderRequests(profile.id))[0]
+  assert.equal(preview.answers.subject, 'Algebra')
+  for (const key of ['customerName', 'phone', 'email', 'address', 'messages']) assert.equal(key in preview, false)
+  assert.equal(JSON.stringify(preview).includes('maxwell@example.com'), false)
+  await api.respondToRequest(profile.id, item.id, 'available')
+  await assert.rejects(api.getRequestMessages(item.id, { role: 'provider', providerId: profile.id }), /not available/)
+  await login('maxwell@example.com')
+  assert.equal((await api.getBooking(item.id)).connectionFee.amount, 1000)
+  const paid = await Promise.all([api.simulateConnectionPayment(item.id), api.simulateConnectionPayment(item.id)])
+  assert.equal(paid.filter((result) => result.newlyConfirmed).length, 1)
+  const timestamp = paid[0].request.connection.confirmedAt
+  assert.equal((await api.simulateConnectionPayment(item.id)).request.connection.confirmedAt, timestamp)
+  await api.sendRequestMessage(item.id, { role: 'customer' }, 'Can we discuss the lesson?')
+  await login('tutor@example.com')
+  assert.equal((await api.getRequestContact(item.id, { role: 'provider', providerId: profile.id })).phone, '08012345678')
+  assert.equal((await api.getRequestMessages(item.id, { role: 'provider', providerId: profile.id })).length, 1)
+  await account('second@example.com', 'customer', 'Ada Example')
+  assert.deepEqual(await api.getBookings(), [])
+  await assert.rejects(api.getBooking(item.id), /another customer/)
+  await assert.rejects(api.getBookings({ customerId: customer.id }), /another customer/)
+  await assert.rejects(api.getRequestContact(item.id, { role: 'customer', customerId: customer.id }), /another customer/)
+  await assert.rejects(api.updateProvider(profile.id, { bio: 'Hijack' }), /another account/)
+  assert.equal(await api.getOwnedProvider(), null)
+  auth.logout()
+  assert.ok((await api.getProviders()).length > 0)
+  await assert.rejects(api.createBooking(payload(profile.id)), /Log in/)
+})
+
+test('provider ownership, public redaction, draft privacy and customer-to-provider progression', async () => {
+  const { profile } = await tutor()
+  await api.publishProvider(profile.id, false)
+  await account('second@example.com')
+  assert.equal(await api.getProvider(profile.id, { includeUnpublished: true }), null)
+  assert.equal((await api.getProviders({ includeUnpublished: true })).some((item) => item.id === profile.id), false)
+  const second = await api.createProvider({ phone: '08012223333', category: 'Caterer', introduction: 'Event meals', baseArea: 'Wuse', state: 'FCT', services: [{ category: 'Caterer', name: 'Meal service', description: 'Event menu', pricingType: 'quote' }] })
+  assert.equal(second.ownerAccountId, auth.getCurrentUser().id)
+  await assert.rejects(api.createProvider({}), /already have/)
+  await assert.rejects(api.updateProvider('p-tomi', { bio: 'Impersonate' }), /another account/)
+  await assert.rejects(api.updateProvider(profile.id, {}), /another account/)
+  await login('tutor@example.com')
+  await api.updateProvider(profile.id, { ownerAccountId: 'forged', bio: 'Maths lessons. Email tutor@example.com or call 08019998888.' })
+  assert.equal((await api.getOwnedProvider()).ownerAccountId, auth.getCurrentUser().id)
+  await api.publishProvider(profile.id)
+  const publicProfile = await api.getProvider(profile.id)
+  for (const key of ['email', 'phone', 'fullName', 'ownerAccountId']) assert.equal(key in publicProfile, false)
+  assert.equal(JSON.stringify(publicProfile).includes('tutor@example.com'), false)
+})
+
+test('decline, cancellation, failed save and genuine job/support states remain separate', async () => {
+  const { profile } = await tutor()
+  await account('maxwell@example.com')
+  const declined = await api.createBooking(payload(profile.id))
+  await login('tutor@example.com')
+  await api.respondToRequest(profile.id, declined.id, 'declined')
+  await login('maxwell@example.com')
+  await assert.rejects(api.simulateConnectionPayment(declined.id), /must be available/)
+  const cancelled = await api.createBooking(payload(profile.id))
+  await api.updateBookingStatus(cancelled.id, 'cancelled')
+  const item = await api.createBooking(payload(profile.id))
+  await login('tutor@example.com')
+  await assert.rejects(api.respondToRequest(profile.id, cancelled.id, 'available'), /already received/)
+  await assert.rejects(api.updateBookingStatus(item.id, 'accepted', { providerId: profile.id }), /not available/)
+  await api.respondToRequest(profile.id, item.id, 'available')
+  await login('maxwell@example.com')
+  const save = window.localStorage.setItem
+  window.localStorage.setItem = () => { throw Error('Storage blocked') }
+  await assert.rejects(api.simulateConnectionPayment(item.id), /could not be saved/)
+  window.localStorage.setItem = save
+  assert.equal((await api.getBooking(item.id)).communicationAvailable, false)
+  await api.simulateConnectionPayment(item.id)
+  await api.requestConnectionRefund(item.id, 'The provider has not replied.')
+  assert.equal((await api.getBooking(item.id)).support.state, 'local_review_required')
+  await login('tutor@example.com')
+  for (const status of ['accepted', 'in_progress', 'completed']) await api.updateBookingStatus(item.id, status, { providerId: profile.id })
+  await login('maxwell@example.com')
+  assert.equal((await api.getBooking(item.id)).jobStatus, 'completed')
+})
+
+test('contact form remains honest and reset retains account identity and booking history', async () => {
+  await assert.rejects(api.submitContactMessage({}), /valid email/)
+  assert.deepEqual(await api.submitContactMessage({ name: 'Visitor', email: 'visitor@example.com', message: 'Please explain how this works.' }), { savedLocally: true, delivered: false })
+  await account('maxwell@example.com')
+  const item = await api.createBooking({ ...payload('p-tomi'), service: 'Junior secondary maths lesson' })
+  const accountId = auth.getCurrentUser().id
+  await api.resetDemoData()
+  assert.equal(auth.getCurrentUser().id, accountId)
+  assert.equal((await api.getBooking(item.id)).customerId, accountId)
+})
+
+test('seeded provider demo supports owned requests and communication without exposing other accounts', async () => {
+  const first = await account('maxwell@example.com')
+  const item = await api.createBooking({ ...payload('p-tomi'), service: 'Junior secondary maths lesson' })
+  await assert.rejects(api.getProviderRequests('p-tomi'), /another account/)
+  api.selectDemoProvider('p-tomi')
+  assert.ok((await api.getProviderRequests('p-tomi')).some((record) => record.id === item.id))
+  await api.respondToRequest('p-tomi', item.id, 'available')
+  await assert.rejects(api.getRequestContact(item.id, { role: 'provider', providerId: 'p-tomi' }), /only after/)
+  await api.simulateConnectionPayment(item.id)
+  await api.sendRequestMessage(item.id, { role: 'provider', providerId: 'p-tomi' }, 'Let us discuss the lesson.')
+  assert.equal((await api.getRequestContact(item.id, { role: 'provider', providerId: 'p-tomi' })).phone, '08012345678')
+  assert.equal((await api.getRequestMessages(item.id, { role: 'customer' })).length, 1)
+  await assert.rejects(api.updateProvider('p-tomi', { bio: 'Edit demo seed' }), /another account/)
+  const refreshed = await import('../src/services/api.js?demoRefresh')
+  assert.ok((await refreshed.getProviderRequests('p-tomi')).some((record) => record.id === item.id))
+  await account('second@example.com')
+  await assert.rejects(api.getProviderRequests('p-tomi'), /another account/)
+  api.selectDemoProvider('p-tomi')
+  assert.equal((await api.getProviderRequests('p-tomi')).some((record) => record.id === item.id), false)
+  await assert.rejects(api.respondToRequest('p-tomi', item.id, 'available'), /another customer/)
+  await assert.rejects(api.getRequestContact(item.id, { role: 'provider', providerId: 'p-tomi' }), /another customer/)
+  assert.throws(() => api.selectDemoProvider('provider-custom'), /seeded/)
+  auth.logout()
+  assert.equal(sessions.has('service-hub-demo-provider'), false)
+  assert.notEqual(first.id, undefined)
+})
