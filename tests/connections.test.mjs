@@ -15,13 +15,16 @@ async function account(email, intent = 'customer', fullName = 'Maxwell Obi') {
   return user
 }
 const login = (email) => auth.login({ email, password })
+const SOLAR = 'Solar check-up & repair'
 async function tutor(email = 'tutor@example.com') {
   const owner = await account(email, 'provider', 'Tutor Example')
-  const profile = await api.createProvider({ phone: '08019998888', displayName: 'Demo Tuition', category: 'Maths tutor', introduction: 'Individual algebra lessons', state: 'Lagos', baseArea: 'Yaba', services: [{ category: 'Maths tutor', name: 'Maths lesson', description: 'Algebra support', pricingType: 'fixed', price: 10000 }] })
+  const profile = await api.createProvider({ phone: '08019998888', displayName: 'Demo Solar Care', category: SOLAR, introduction: 'Battery and inverter checks', state: 'Lagos', baseArea: 'Yaba', services: [{ category: SOLAR, name: 'Solar health check', description: 'Panels, batteries, inverter and wiring', pricingType: 'fixed', price: 15000 }] })
   await api.publishProvider(profile.id)
   return { owner, profile }
 }
-const payload = (providerId) => ({ providerId, service: 'Maths lesson', serviceCategory: 'Maths tutor', customerName: 'Maxwell Obi', phone: '08012345678', email: 'maxwell@example.com', address: '17 Private Street', state: 'Lagos', area: 'Yaba', description: 'Algebra for Maxwell Obi. Email maxwell@example.com.', answers: { subject: 'Algebra', studentLevel: 'Junior secondary', lessonFormat: 'In-person', preferredSchedule: 'Saturday mornings' } })
+const payload = (providerId) => ({ providerId, service: 'Solar health check', serviceCategory: SOLAR, customerName: 'Maxwell Obi', phone: '08012345678', email: 'maxwell@example.com', address: '17 Private Street', state: 'Lagos', area: 'Yaba', description: 'Batteries for Maxwell Obi. Email maxwell@example.com.', answers: { issue: 'Batteries drain by midnight', systemType: 'Panels, inverter and batteries', safetyConcern: 'No', date: '2026-12-10' } })
+// Seeded provider p-tomi is still a (now disabled) maths tutor until the solar seed data lands.
+const legacyPayload = (providerId) => ({ ...payload(providerId), service: 'Junior secondary maths lesson', serviceCategory: 'Maths tutor', answers: { subject: 'Algebra', studentLevel: 'Junior secondary', lessonFormat: 'In-person', preferredSchedule: 'Saturday mornings' } })
 
 test('registration validation, case-insensitive duplicates, generic login errors and session persistence', async () => {
   await assert.rejects(auth.register({ fullName: '', email: 'bad' }), /full name/)
@@ -59,7 +62,7 @@ test('owned requests, safe previews, free availability, paid communication and i
   await assert.rejects(api.getProviderRequests(profile.id), /another account/)
   await login('tutor@example.com')
   const preview = (await api.getProviderRequests(profile.id))[0]
-  assert.equal(preview.answers.subject, 'Algebra')
+  assert.equal(preview.answers.issue, 'Batteries drain by midnight')
   for (const key of ['customerName', 'phone', 'email', 'address', 'messages']) assert.equal(key in preview, false)
   assert.equal(JSON.stringify(preview).includes('maxwell@example.com'), false)
   await api.respondToRequest(profile.id, item.id, 'available')
@@ -92,7 +95,7 @@ test('provider ownership, public redaction, draft privacy and customer-to-provid
   await account('second@example.com')
   assert.equal(await api.getProvider(profile.id, { includeUnpublished: true }), null)
   assert.equal((await api.getProviders({ includeUnpublished: true })).some((item) => item.id === profile.id), false)
-  const second = await api.createProvider({ phone: '08012223333', category: 'Caterer', introduction: 'Event meals', baseArea: 'Wuse', state: 'FCT', services: [{ category: 'Caterer', name: 'Meal service', description: 'Event menu', pricingType: 'quote' }] })
+  const second = await api.createProvider({ phone: '08012223333', category: SOLAR, introduction: 'Inverter repairs', baseArea: 'Wuse', state: 'FCT', services: [{ category: SOLAR, name: 'Inverter repair', description: 'Fault finding', pricingType: 'quote' }] })
   assert.equal(second.ownerAccountId, auth.getCurrentUser().id)
   await assert.rejects(api.createProvider({}), /already have/)
   await assert.rejects(api.updateProvider('p-tomi', { bio: 'Impersonate' }), /another account/)
@@ -140,7 +143,7 @@ test('contact form remains honest and reset retains account identity and booking
   await assert.rejects(api.submitContactMessage({}), /valid email/)
   assert.deepEqual(await api.submitContactMessage({ name: 'Visitor', email: 'visitor@example.com', message: 'Please explain how this works.' }), { savedLocally: true, delivered: false })
   await account('maxwell@example.com')
-  const item = await api.createBooking({ ...payload('p-tomi'), service: 'Junior secondary maths lesson' })
+  const item = await api.createBooking(legacyPayload('p-tomi'))
   const accountId = auth.getCurrentUser().id
   await api.resetDemoData()
   assert.equal(auth.getCurrentUser().id, accountId)
@@ -149,7 +152,7 @@ test('contact form remains honest and reset retains account identity and booking
 
 test('seeded provider demo supports owned requests and communication without exposing other accounts', async () => {
   const first = await account('maxwell@example.com')
-  const item = await api.createBooking({ ...payload('p-tomi'), service: 'Junior secondary maths lesson' })
+  const item = await api.createBooking(legacyPayload('p-tomi'))
   await assert.rejects(api.getProviderRequests('p-tomi'), /another account/)
   api.selectDemoProvider('p-tomi')
   assert.ok((await api.getProviderRequests('p-tomi')).some((record) => record.id === item.id))
@@ -172,4 +175,12 @@ test('seeded provider demo supports owned requests and communication without exp
   auth.logout()
   assert.equal(sessions.has('service-hub-demo-provider'), false)
   assert.notEqual(first.id, undefined)
+})
+
+test('only enabled categories are listed or accepted for new providers', async () => {
+  const listed = await api.getProviders()
+  assert.ok(listed.every((provider) => (provider.categories || [provider.category]).includes(SOLAR)))
+  assert.notEqual(await api.getProvider('p-tomi'), null)
+  await account('caterer@example.com', 'provider')
+  await assert.rejects(api.createProvider({ phone: '08012223333', category: 'Caterer', introduction: 'Event meals', baseArea: 'Yaba', state: 'Lagos', services: [{ category: 'Caterer', name: 'Meal service', description: 'Event menu', pricingType: 'quote' }] }), /not open/)
 })

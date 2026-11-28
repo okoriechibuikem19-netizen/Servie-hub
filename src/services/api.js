@@ -2,6 +2,7 @@ import { getCurrentUser, requireCurrentUser } from './auth.js'
 import { states } from '../data/locations.js'
 import { demoBookings, demoProviders } from '../data/demoData.js'
 import { getRequestFields, categoryGroupFor } from '../data/categories.js'
+import { isCategoryEnabled } from '../data/serviceConfig.js'
 
 import { marketplaceConfig } from '../data/marketplaceConfig.js'
 const BOOKINGS_KEY = 'service-hub-bookings-v1'
@@ -88,6 +89,9 @@ function sorted(providers, sort) {
 
 export async function getProviders(filters = {}) {
   let providers = allProviders().filter((provider) => provider.published !== false || (filters.includeUnpublished && provider.ownerAccountId === getCurrentUser()?.id)).map(publicProvider)
+  // Public search only lists providers offering at least one enabled category.
+  // Profiles in disabled categories are kept (direct links, owner workspace, history).
+  providers = providers.filter((provider) => (provider.categories?.length ? provider.categories : [provider.category]).some(isCategoryEnabled))
   if (filters.category) providers = providers.filter((provider) => provider.categories?.includes(filters.category) || provider.category === filters.category)
   if (!filters.category && filters.categoryGroup) providers = providers.filter((provider) => provider.categoryGroup === filters.categoryGroup || provider.categories?.some((category) => categoryGroupFor(category)?.id === filters.categoryGroup))
   if (filters.state) providers = providers.filter((provider) => (provider.state || 'Lagos') === filters.state)
@@ -112,6 +116,7 @@ export async function createProvider(profile) {
   if (!profile.fullName?.trim() || !profile.email?.trim() || !profile.phone?.trim() || !profile.category || !profile.introduction?.trim() || !profile.baseArea || !profile.services?.length) {
     throw new Error('Complete the required account and professional profile fields before publishing.')
   }
+  if (!isCategoryEnabled(profile.category)) throw new Error('That service category is not open for new providers yet.')
   if (profile.services.some((service) => !service.name?.trim() || !service.description?.trim() || !categoriesFor(profile, service).length || !['fixed', 'starting', 'quote'].includes(service.pricingType) || (service.pricingType !== 'quote' && (!Number.isFinite(Number(service.price)) || Number(service.price) <= 0)))) {
     throw new Error('Each service needs a name, description and valid pricing.')
   }

@@ -1,4 +1,15 @@
-export const serviceGroups = [
+import { isCategoryEnabled, SOLAR_CATEGORY } from './serviceConfig.js'
+
+// Every group and category the product knows about, enabled or not.
+// Use `serviceGroups` / `categories` below for anything customers see.
+export const allServiceGroups = [
+	{
+		id: 'solar',
+		label: 'Solar & Power',
+		description: 'Health checks and repairs for home and small-business solar systems.',
+		accent: 'teal',
+		categories: [SOLAR_CATEGORY],
+	},
 	{
 		id: 'home-repairs',
 		label: 'Home & Repairs',
@@ -29,14 +40,28 @@ export const serviceGroups = [
 	},
 ]
 
+// Only the groups/categories switched on in serviceConfig.js. A group with no
+// enabled categories disappears entirely.
+export const serviceGroups = allServiceGroups
+	.map((group) => ({ ...group, categories: group.categories.filter(isCategoryEnabled) }))
+	.filter((group) => group.categories.length > 0)
 export const categories = serviceGroups.flatMap((group) => group.categories)
 export const areas = ['Yaba', 'Lekki Phase 1', 'Surulere', 'Ikeja GRA', 'Ikeja', 'Victoria Island', 'Ikoyi', 'Magodo', 'Ajah']
 
+// Looks across ALL groups so older records in a disabled category still resolve.
 export function categoryGroupFor(category) {
-	return serviceGroups.find((group) => group.categories.includes(category)) ?? null
+	return allServiceGroups.find((group) => group.categories.includes(category)) ?? null
 }
 
 export const requestFieldSchemas = {
+	[SOLAR_CATEGORY]: [
+		{ key: 'issue', label: 'What is happening with your system?', type: 'textarea', required: true, placeholder: 'e.g. Batteries drain by midnight, inverter beeps, panels not charging, or just a routine check.' },
+		{ key: 'systemType', label: 'What do you have?', type: 'select', required: true, options: ['Panels, inverter and batteries', 'Inverter and batteries only (no panels)', 'Not sure'] },
+		{ key: 'inverterSize', label: 'Inverter size, if known', type: 'text', required: false, placeholder: 'e.g. 3.5kVA, 5kVA' },
+		{ key: 'batteryType', label: 'Battery type, if known', type: 'select', required: false, options: ['Lithium', 'Lead-acid / tubular', 'Not sure'] },
+		{ key: 'safetyConcern', label: 'Any signs of danger?', type: 'select', required: true, options: ['No', 'Yes: burning smell, sparks, heat or exposed wires'] },
+		{ key: 'date', label: 'Preferred visit date', type: 'date', required: true },
+	],
 	Electrician: [
 		{ key: 'attention', label: 'What needs attention?', type: 'textarea', required: true, placeholder: 'Describe the electrical issue or installation.' },
 		{ key: 'urgent', label: 'Is this an urgent fault?', type: 'select', required: true, options: ['No', 'Yes, there is an immediate safety concern'] },
@@ -73,6 +98,7 @@ export const requestFieldSchemas = {
 }
 
 export const serviceDetailSchemas = {
+	[SOLAR_CATEGORY]: [{ key: 'specialism', label: 'Systems you work on', type: 'text', placeholder: 'e.g. lithium batteries, hybrid inverters, rooftop panels' }],
 	Electrician: [{ key: 'specialism', label: 'Specialism', type: 'text', placeholder: 'e.g. lighting, wiring, solar' }],
 	Plumber: [{ key: 'specialism', label: 'Specialism', type: 'text', placeholder: 'e.g. pipework, fittings, water tanks' }],
 	'Maths tutor': [{ key: 'subjects', label: 'Topics taught', type: 'text', placeholder: 'e.g. algebra, geometry, exam prep' }],
