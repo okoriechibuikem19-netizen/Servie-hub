@@ -72,7 +72,10 @@ function readBookings() {
     const stored = window.localStorage.getItem(BOOKINGS_KEY)
     if (!stored) return structuredClone(demoBookings).map(normalizeRequest)
     const parsed = JSON.parse(stored)
-    return (Array.isArray(parsed) ? parsed : structuredClone(demoBookings)).map(normalizeRequest)
+    if (!Array.isArray(parsed)) return structuredClone(demoBookings).map(normalizeRequest)
+    // Add seeded demo requests this browser has not stored yet (e.g. after the seed data changes).
+    const storedIds = new Set(parsed.map((item) => item.id))
+    return [...parsed, ...structuredClone(demoBookings).filter((item) => !storedIds.has(item.id))].map(normalizeRequest)
   } catch {
     return structuredClone(demoBookings).map(normalizeRequest)
   }

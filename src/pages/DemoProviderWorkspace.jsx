@@ -8,7 +8,7 @@ export default function DemoProviderWorkspace() {
   const [providers, setProviders] = useState([])
   const [selectedId, setSelectedId] = useState('')
   const [error, setError] = useState('')
-  const initialId = params.get('provider') || 'p-adebayo'
+  const initialId = params.get('provider') || 'p-emeka'
   useEffect(() => {
     let live = true
     getDemoProviders().then((items) => {

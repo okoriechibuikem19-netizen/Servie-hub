@@ -23,8 +23,6 @@ async function tutor(email = 'tutor@example.com') {
   return { owner, profile }
 }
 const payload = (providerId) => ({ providerId, service: 'Solar health check', serviceCategory: SOLAR, customerName: 'Maxwell Obi', phone: '08012345678', email: 'maxwell@example.com', address: '17 Private Street', state: 'Lagos', area: 'Yaba', description: 'Batteries for Maxwell Obi. Email maxwell@example.com.', answers: { issue: 'Batteries drain by midnight', systemType: 'Panels, inverter and batteries', safetyConcern: 'No', date: '2026-12-10' } })
-// Seeded provider p-tomi is still a (now disabled) maths tutor until the solar seed data lands.
-const legacyPayload = (providerId) => ({ ...payload(providerId), service: 'Junior secondary maths lesson', serviceCategory: 'Maths tutor', answers: { subject: 'Algebra', studentLevel: 'Junior secondary', lessonFormat: 'In-person', preferredSchedule: 'Saturday mornings' } })
 
 test('registration validation, case-insensitive duplicates, generic login errors and session persistence', async () => {
   await assert.rejects(auth.register({ fullName: '', email: 'bad' }), /full name/)
@@ -99,7 +97,7 @@ test('provider ownership, public redaction, draft privacy and customer-to-provid
   const second = await api.createProvider({ phone: '08012223333', category: SOLAR, introduction: 'Inverter repairs', baseArea: 'Wuse', state: 'FCT', services: [{ category: SOLAR, name: 'Inverter repair', description: 'Fault finding', pricingType: 'quote' }] })
   assert.equal(second.ownerAccountId, auth.getCurrentUser().id)
   await assert.rejects(api.createProvider({}), /already have/)
-  await assert.rejects(api.updateProvider('p-tomi', { bio: 'Impersonate' }), /another account/)
+  await assert.rejects(api.updateProvider('p-emeka', { bio: 'Impersonate' }), /another account/)
   await assert.rejects(api.updateProvider(profile.id, {}), /another account/)
   await login('tutor@example.com')
   await api.updateProvider(profile.id, { ownerAccountId: 'forged', bio: 'Maths lessons. Email tutor@example.com or call 08019998888.' })
@@ -145,7 +143,7 @@ test('contact form remains honest and reset retains account identity and booking
   await assert.rejects(api.submitContactMessage({}), /valid email/)
   assert.deepEqual(await api.submitContactMessage({ name: 'Visitor', email: 'visitor@example.com', message: 'Please explain how this works.' }), { savedLocally: true, delivered: false })
   await account('maxwell@example.com')
-  const item = await api.createBooking(legacyPayload('p-tomi'))
+  const item = await api.createBooking(payload('p-emeka'))
   const accountId = auth.getCurrentUser().id
   await api.resetDemoData()
   assert.equal(auth.getCurrentUser().id, accountId)
@@ -154,24 +152,24 @@ test('contact form remains honest and reset retains account identity and booking
 
 test('seeded provider demo supports owned requests and communication without exposing other accounts', async () => {
   const first = await account('maxwell@example.com')
-  const item = await api.createBooking(legacyPayload('p-tomi'))
-  await assert.rejects(api.getProviderRequests('p-tomi'), /another account/)
-  api.selectDemoProvider('p-tomi')
-  assert.ok((await api.getProviderRequests('p-tomi')).some((record) => record.id === item.id))
-  await assert.rejects(api.getRequestContact(item.id, { role: 'provider', providerId: 'p-tomi' }), /only after/)
-  await api.respondToRequest('p-tomi', item.id, 'available')
-  await api.sendRequestMessage(item.id, { role: 'provider', providerId: 'p-tomi' }, 'Let us discuss the lesson.')
-  assert.equal((await api.getRequestContact(item.id, { role: 'provider', providerId: 'p-tomi' })).phone, '08012345678')
+  const item = await api.createBooking(payload('p-emeka'))
+  await assert.rejects(api.getProviderRequests('p-emeka'), /another account/)
+  api.selectDemoProvider('p-emeka')
+  assert.ok((await api.getProviderRequests('p-emeka')).some((record) => record.id === item.id))
+  await assert.rejects(api.getRequestContact(item.id, { role: 'provider', providerId: 'p-emeka' }), /only after/)
+  await api.respondToRequest('p-emeka', item.id, 'available')
+  await api.sendRequestMessage(item.id, { role: 'provider', providerId: 'p-emeka' }, 'Let us discuss the lesson.')
+  assert.equal((await api.getRequestContact(item.id, { role: 'provider', providerId: 'p-emeka' })).phone, '08012345678')
   assert.equal((await api.getRequestMessages(item.id, { role: 'customer' })).length, 1)
-  await assert.rejects(api.updateProvider('p-tomi', { bio: 'Edit demo seed' }), /another account/)
+  await assert.rejects(api.updateProvider('p-emeka', { bio: 'Edit demo seed' }), /another account/)
   const refreshed = await import('../src/services/api.js?demoRefresh')
-  assert.ok((await refreshed.getProviderRequests('p-tomi')).some((record) => record.id === item.id))
+  assert.ok((await refreshed.getProviderRequests('p-emeka')).some((record) => record.id === item.id))
   await account('second@example.com')
-  await assert.rejects(api.getProviderRequests('p-tomi'), /another account/)
-  api.selectDemoProvider('p-tomi')
-  assert.equal((await api.getProviderRequests('p-tomi')).some((record) => record.id === item.id), false)
-  await assert.rejects(api.respondToRequest('p-tomi', item.id, 'available'), /another customer/)
-  await assert.rejects(api.getRequestContact(item.id, { role: 'provider', providerId: 'p-tomi' }), /another customer/)
+  await assert.rejects(api.getProviderRequests('p-emeka'), /another account/)
+  api.selectDemoProvider('p-emeka')
+  assert.equal((await api.getProviderRequests('p-emeka')).some((record) => record.id === item.id), false)
+  await assert.rejects(api.respondToRequest('p-emeka', item.id, 'available'), /another customer/)
+  await assert.rejects(api.getRequestContact(item.id, { role: 'provider', providerId: 'p-emeka' }), /another customer/)
   assert.throws(() => api.selectDemoProvider('provider-custom'), /seeded/)
   auth.logout()
   assert.equal(sessions.has('service-hub-demo-provider'), false)
@@ -181,7 +179,26 @@ test('seeded provider demo supports owned requests and communication without exp
 test('only enabled categories are listed or accepted for new providers', async () => {
   const listed = await api.getProviders()
   assert.ok(listed.every((provider) => (provider.categories || [provider.category]).includes(SOLAR)))
-  assert.notEqual(await api.getProvider('p-tomi'), null)
   await account('caterer@example.com', 'provider')
   await assert.rejects(api.createProvider({ phone: '08012223333', category: 'Caterer', introduction: 'Event meals', baseArea: 'Yaba', state: 'Lagos', services: [{ category: 'Caterer', name: 'Meal service', description: 'Event menu', pricingType: 'quote' }] }), /not open/)
+})
+
+test('seeded technicians are fictional solar demo listings with no invented contact details', async () => {
+  const listed = await api.getProviders()
+  assert.ok(listed.length >= 4 && listed.length <= 5)
+  for (const provider of listed) {
+    assert.equal(provider.isDemoAccount, true)
+    assert.equal(provider.state, 'Lagos')
+    assert.equal(provider.rating, null)
+    assert.ok(provider.services.some((service) => service.name === 'Solar health check'))
+  }
+  await account('maxwell@example.com')
+  for (const provider of await api.getDemoProviders()) {
+    const request = await api.createBooking(payload(provider.id))
+    api.selectDemoProvider(provider.id)
+    await api.respondToRequest(provider.id, request.id, 'available')
+    const contact = await api.getRequestContact(request.id, { role: 'customer' })
+    assert.equal(contact.phone, '')
+    assert.equal(contact.email, '')
+  }
 })
