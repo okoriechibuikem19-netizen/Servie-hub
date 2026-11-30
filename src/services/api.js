@@ -328,11 +328,16 @@ function requestPreview(booking) {
 }
 
 // All payment and access operations here are browser simulations, not security.
-export function getConnectionFee() { return { amount: marketplaceConfig.connectionFee, currency: marketplaceConfig.currency, illustrative: true } }
+export function getConnectionFee() { return { amount: marketplaceConfig.connectionFee, currency: marketplaceConfig.currency, illustrative: true, enabled: marketplaceConfig.connectionFeeEnabled } }
+// With the fee off, "available" means the technician accepted: contact opens immediately.
+const feeEnabled = () => marketplaceConfig.connectionFeeEnabled
+const noFeeConnection = (at) => ({ state: 'not_required', confirmedAt: at })
 export function getCustomerId() { return requireCurrentUser().id }
 function normalizeRequest(item) {
   const legacy = ['accepted', 'in_progress', 'completed'].includes(item.status)
-  return { ...item, customerId: item.customerId || 'demo-customer', status: legacy ? 'archived' : item.status, jobStatus: item.jobStatus || (legacy ? item.status : 'not_agreed'), connection: item.connection || { state: 'unpaid' }, messages: item.messages || [] }
+  const normalized = { ...item, customerId: item.customerId || 'demo-customer', status: legacy ? 'archived' : item.status, jobStatus: item.jobStatus || (legacy ? item.status : 'not_agreed'), connection: item.connection || { state: 'unpaid' }, messages: item.messages || [] }
+  if (!feeEnabled() && normalized.status === 'available') return { ...normalized, status: 'connected', connection: noFeeConnection(normalized.respondedAt || normalized.updatedAt || normalized.createdAt) }
+  return normalized
 }
 function requireProvider(providerId) {
   const provider = allProviders().find((item) => item.id === providerId)
@@ -355,7 +360,7 @@ function authorize(item, actor) {
   else if (actor.role === 'customer') { if (item.customerId !== (actor.customerId || getCustomerId())) throw new Error('This request belongs to another customer.') }
   else throw new Error('Choose a valid request actor.')
 }
-function hasConnection(item) { return item.connection.state === 'simulated_confirmed' }
+function hasConnection(item) { return ['simulated_confirmed', 'not_required'].includes(item.connection.state) }
 function customerView(item) {
   const provider = allProviders().find((entry) => entry.id === item.providerId)
   const { messages: _messages, ...safe } = item
@@ -399,13 +404,16 @@ export async function respondToRequest(providerId, requestId, response) {
   const updated = await mutateRequest(requestId, (item) => {
     authorize(item, { role: 'provider', providerId })
     if (!['available', 'declined'].includes(response)) throw new Error('Choose an availability response.')
-    if (item.status === response) return item
+    if (item.status === response || (response === 'available' && item.status === 'connected' && item.connection.state === 'not_required')) return item
     if (item.status !== 'pending') throw new Error('This request has already received a response.')
-    return { ...item, status: response, respondedAt: new Date().toISOString() }
+    const respondedAt = new Date().toISOString()
+    if (response === 'available' && !feeEnabled()) return { ...item, status: 'connected', connection: noFeeConnection(respondedAt), respondedAt }
+    return { ...item, status: response, respondedAt }
   })
   return delay(providerView(updated))
 }
 export async function simulateConnectionPayment(requestId, { customerId = getCustomerId() } = {}) {
+  if (!feeEnabled()) throw new Error('There is no connection fee. Contact opens when the technician accepts.')
   let newlyConfirmed = false
   const updated = await mutateRequest(requestId, (item) => {
     authorize(item, { role: 'customer', customerId })
@@ -433,14 +441,14 @@ export async function updateBookingStatus(id, status, { providerId, customerId =
 }
 export async function getRequestContact(requestId, actor) {
   const item = findRequest(requestId); authorize(item, actor)
-  if (!hasConnection(item)) throw new Error('Communication opens only after connection-fee confirmation.')
+  if (!hasConnection(item)) throw new Error('Contact details are shared only after the technician accepts the request.')
   if (actor.role === 'provider') return delay({ name: item.customerName, phone: item.phone || '', email: item.email || '', address: item.address || '' })
   const provider = requireProvider(item.providerId)
   return delay({ name: provider.name, phone: provider.phone || '', email: provider.email || '' })
 }
 export async function getRequestMessages(requestId, actor) {
   const item = findRequest(requestId); authorize(item, actor)
-  if (!hasConnection(item)) throw new Error('Communication is not available before fee confirmation.')
+  if (!hasConnection(item)) throw new Error('Messaging is not available until the technician accepts the request.')
   return delay(item.messages)
 }
 export async function sendRequestMessage(requestId, actor, text) {
@@ -448,12 +456,13 @@ export async function sendRequestMessage(requestId, actor, text) {
   if (!body || body.length > 2000) throw new Error('Write a message between 1 and 2,000 characters.')
   const updated = await mutateRequest(requestId, (item) => {
     authorize(item, actor)
-    if (!hasConnection(item)) throw new Error('Communication is not available before fee confirmation.')
+    if (!hasConnection(item)) throw new Error('Messaging is not available until the technician accepts the request.')
     return { ...item, messages: [...item.messages, { id: crypto.randomUUID(), role: actor.role, body, createdAt: new Date().toISOString() }] }
   })
   return delay(updated.messages)
 }
 export async function requestConnectionRefund(requestId, reason, { customerId = getCustomerId() } = {}) {
+  if (!feeEnabled()) throw new Error('There is no connection fee to refund. Use Contact us for help with this request.')
   if (String(reason || '').trim().length < 10) throw new Error('Explain what happened in at least 10 characters.')
   const updated = await mutateRequest(requestId, (item) => {
     authorize(item, { role: 'customer', customerId })
