@@ -3,11 +3,13 @@ import RequestConnection from '../components/RequestConnection.jsx'
 import LocationFields from '../components/LocationFields.jsx'
 import { readLocation } from '../data/locations.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, CalendarDays, Check, CircleAlert, Clock3, MapPin } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Clock3, MapPin, TriangleAlert } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { createBooking, getBooking, getBookings, getProvider, updateBookingStatus } from '../services/api.js'
 import { getRequestFields } from '../data/categories.js'
-import { formatDate, formatServicePrice, initials, statusLabel } from '../utils/format.js'
+import { formatDate, formatServicePrice, statusLabel } from '../utils/format.js'
+import { StatusMeter } from '../components/BatteryMeter.jsx'
+import { stageFor } from '../utils/requestStages.js'
 
 const times = ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00']
 const today = new Date()
@@ -73,9 +75,60 @@ export function BookingFormPage() {
     } catch (error) { setSubmitError(error.message || 'Your request could not be saved. Please try again.') }
     finally { submitLock.current = false; setSubmitting(false) }
   }
-  if (provider === undefined) return <main className="page-shell"><div className="loading-state" role="status">Loading provider…</div></main>
-  if (!provider) return <main className="page-shell"><div className="empty-state"><h1>Provider not found</h1><Link className="button button-primary" to="/providers">Find a provider</Link></div></main>
-  return <main className="page-shell fade-in"><Link className="text-link" to={`/providers/${provider.id}`} state={{ returnTo: location.state?.returnTo }} style={{ marginBottom: 15 }}><ArrowLeft size={15} />Back to provider profile</Link><header className="page-heading"><span className="eyebrow">Service request</span><h1>Request a service from {provider.name}.</h1><p>Share details that help the provider understand what you need. A request is not a confirmed appointment.</p></header><div className="booking-layout"><form className="booking-form panel" onSubmit={submit} noValidate>{submitError && <p className="small-error" role="alert">{submitError}</p>}<div className="form-grid"><Field label="Service" name="service" value={values.service} error={errors.service} onChange={changeValue} as="select"><option value="">Choose a service</option>{provider.services.map((item) => <option key={item.id || item.name} value={item.id || item.name}>{item.name}</option>)}</Field>{service?.description && <p className="form-help form-span">{service.description}</p>}{service && <div className="category-request-fields form-span"><h2>About this service</h2><p className="form-help">These questions help the provider understand the job. Keep names, phone numbers and addresses in the contact fields below.</p>{fields.map((field) => <SchemaField key={field.key} field={field} value={answers[field.key] || ''} error={errors[`answer.${field.key}`]} onChange={(value) => changeAnswer(field.key, value)} />)}</div>}<Field label="Your name" name="customerName" value={values.customerName} error={errors.customerName} onChange={changeValue} autoComplete="name" /><Field label="Phone number" name="phone" type="tel" value={values.phone} error={errors.phone} onChange={changeValue} placeholder="e.g. 08012345678" autoComplete="tel" /><Field label="Budget (NGN, optional)" name="budget" type="number" min="1" value={values.budget} error={errors.budget} onChange={changeValue} placeholder="Your budget, if known" /><div className="form-span"><LocationFields state={values.state} area={values.area} disabled={onlineLesson} onChange={(value) => { setValues((current) => ({ ...current, ...value })); setErrors((current) => ({ ...current, area: '' })) }} />{errors.area && <p className="small-error" role="alert">{errors.area}</p>}</div><Field label={onlineLesson ? 'Session location' : 'Service address'} name="address" value={values.address} error={errors.address} onChange={changeValue} autoComplete="street-address" disabled={onlineLesson} placeholder={onlineLesson ? 'Online' : 'Street, venue or nearby landmark'} /><label className="form-field"><span className="field-label">Preferred time (optional)</span><select name="time" value={values.time} onChange={changeValue}><option value="">To be discussed</option>{times.map((time) => <option key={time}>{time}</option>)}</select></label></div><p className="form-help" style={{ marginTop: 14 }}>Submitting your request is free. Your phone number and address are shared with the technician only after they accept. This request is saved in this browser.</p><button type="submit" className="button button-primary" style={{ marginTop: 17 }} disabled={submitting}>{submitting ? 'Sending request…' : 'Send service request'} <ArrowRight size={16} /></button></form><aside className="summary-card panel"><div className="provider-card-top"><span className="avatar teal" aria-hidden="true">{initials(provider.name)}</span><div className="provider-title"><h3>{provider.name}</h3><p>{provider.category} · {provider.area}</p></div></div><span className="field-label">Request summary</span><div className="summary-line"><span>Service</span><strong>{service?.name || 'Choose a service'}</strong></div><div className="summary-line"><span>Indicative price</span><strong>{service ? formatServicePrice(service) : 'Varies by service'}</strong></div><div className="summary-line"><span>Availability</span><strong>{provider.availability}</strong></div><div className="notice" style={{ marginTop: 16 }}><CircleAlert size={16} /><span>The provider has not responded to this request. The requested date and service are not confirmed appointments.</span></div></aside></div></main>
+  if (provider === undefined) return <main className="page-shell"><div className="loading-state" role="status">Loading technician…</div></main>
+  if (!provider) return <main className="page-shell"><div className="empty-state"><h1>Technician not found</h1><p>This listing may have been removed.</p><Link className="button button-primary" to="/providers">Choose another technician</Link></div></main>
+  const firstName = provider.name.split(' ')[0]
+  const systemFields = fields.filter((field) => field.type !== 'date')
+  const whenFields = fields.filter((field) => field.type === 'date')
+  const danger = String(answers.safetyConcern || answers.urgent || '').startsWith('Yes')
+  const renderField = (field) => <SchemaField key={field.key} field={field} value={answers[field.key] || ''} error={errors[`answer.${field.key}`]} onChange={(value) => changeAnswer(field.key, value)} />
+  return <main className="page-shell">
+    <Link className="text-link back-link" to={`/providers/${provider.id}`} state={{ returnTo: location.state?.returnTo }}><ArrowLeft size={16} aria-hidden="true" />{provider.name}&apos;s profile</Link>
+    <header className="page-heading"><h1>Book a <span style={{ whiteSpace: 'nowrap' }}>check-up</span> with {firstName}</h1><p>Tell {firstName} what is happening. Nothing is booked until they accept.</p></header>
+    <div className="booking-layout">
+      <form className="booking-form" onSubmit={submit} noValidate>
+        {submitError && <p className="notice notice-error" role="alert">{submitError}</p>}
+        <section className="form-section" aria-labelledby="section-system">
+          <h2 id="section-system">Your system</h2>
+          <Field label="Service" name="service" value={values.service} error={errors.service} onChange={changeValue} as="select"><option value="">Choose a service</option>{provider.services.map((item) => <option key={item.id || item.name} value={item.id || item.name}>{item.name} ({formatServicePrice(item)})</option>)}</Field>
+          {service?.description && <p className="form-help" style={{ margin: 0 }}>{service.description}</p>}
+          {service && systemFields.map(renderField)}
+          {danger && <div className="notice notice-danger" role="alert"><TriangleAlert size={18} aria-hidden="true" /><span><strong>Switch the system off at the breaker if it is safe to do so.</strong> Do not touch hot or burnt parts. Mention it in your request so the technician comes prepared.</span></div>}
+        </section>
+        <section className="form-section" aria-labelledby="section-where">
+          <h2 id="section-where">Where</h2>
+          <div><LocationFields state={values.state} area={values.area} disabled={onlineLesson} onChange={(value) => { setValues((current) => ({ ...current, ...value })); setErrors((current) => ({ ...current, area: '' })) }} />{errors.area && <p className="small-error" role="alert">{errors.area}</p>}</div>
+          <Field label={onlineLesson ? 'Session location' : 'Street address or nearby landmark'} name="address" value={values.address} error={errors.address} onChange={changeValue} autoComplete="street-address" disabled={onlineLesson} placeholder={onlineLesson ? 'Online' : '14 Adeola Street, near the filling station'} />
+        </section>
+        <section className="form-section" aria-labelledby="section-when">
+          <h2 id="section-when">When</h2>
+          <div className="form-grid two-up">
+            {service && whenFields.map(renderField)}
+            <label className="form-field"><span className="field-label">Time of day <span className="field-optional">(optional)</span></span><select name="time" value={values.time} onChange={changeValue}><option value="">Agree with the technician</option>{times.map((time) => <option key={time}>{time}</option>)}</select></label>
+          </div>
+        </section>
+        <section className="form-section" aria-labelledby="section-you">
+          <h2 id="section-you">How to reach you</h2>
+          <div className="form-grid two-up">
+            <Field label="Your name" name="customerName" value={values.customerName} error={errors.customerName} onChange={changeValue} autoComplete="name" />
+            <Field label="Phone number" name="phone" type="tel" value={values.phone} error={errors.phone} onChange={changeValue} placeholder="0803 123 4567" autoComplete="tel" inputMode="tel" />
+          </div>
+        </section>
+        <div className="booking-submit">
+          <p className="form-help">Free to send. Your phone number and address are shared only if {firstName} accepts. Saved in this browser for this prototype.</p>
+          <button type="submit" className="button button-primary button-block" disabled={submitting}>{submitting ? 'Sending…' : 'Send request'}</button>
+        </div>
+      </form>
+      <aside className="summary-card panel" aria-label="Your request">
+        <h2>{provider.name}</h2>
+        <p className="muted" style={{ marginBottom: 12 }}>{provider.area}, Lagos</p>
+        <div className="summary-line"><span>Service</span><strong>{service?.name || 'Choose a service'}</strong></div>
+        <div className="summary-line"><span>Price</span><strong>{service ? formatServicePrice(service) : 'Varies'}</strong></div>
+        <div className="summary-line"><span>Availability</span><strong>{provider.availability}</strong></div>
+        <p className="form-help" style={{ marginTop: 12, marginBottom: 0 }}>Your preferred date is a request, not a confirmed appointment.</p>
+      </aside>
+    </div>
+  </main>
 }
 
 function SchemaField({ field, value, error, onChange }) {
@@ -86,7 +139,7 @@ function SchemaField({ field, value, error, onChange }) {
     : field.type === 'textarea'
       ? <textarea {...sharedProps} />
       : <input {...sharedProps} type={field.type} />
-  return <div className={`form-field schema-field ${error ? 'has-error' : ''}`}><label htmlFor={id}>{field.label}{!field.required && <span className="field-optional"> · optional</span>}</label>{control}{error && <span className="field-error" id={`${id}-error`} role="alert">{error}</span>}</div>
+  return <div className={`form-field schema-field ${error ? 'has-error' : ''}`}><label htmlFor={id}>{field.label}{!field.required && <span className="field-optional"> (optional)</span>}</label>{control}{error && <span className="field-error" id={`${id}-error`} role="alert">{error}</span>}</div>
 }
 
 function Field({ label, name, value, error, onChange, as = 'input', className = '', children, ...props }) {
@@ -102,10 +155,35 @@ export function BookingConfirmationPage() {
   const [error, setError] = useState('')
   const refresh = () => getBooking(id).then(setBooking).catch((problem) => setError(problem.message))
   useEffect(() => { let live = true; const load = () => getBooking(id).then((item) => { if (live) setBooking(item) }).catch((problem) => { if (live) setError(problem.message) }); load(); window.addEventListener('storage', load); window.addEventListener('service-hub-requests-changed', load); return () => { live = false; window.removeEventListener('storage', load); window.removeEventListener('service-hub-requests-changed', load) } }, [id])
-  if (error) return <main className="page-shell"><p role="alert" className="small-error">{error}</p></main>
-  if (booking === undefined) return <main className="page-shell"><div className="loading-state">Loading request...</div></main>
-  if (!booking) return <main className="page-shell"><div className="empty-state"><h1>Request not found</h1><Link to="/bookings">My requests</Link></div></main>
-  return <main className="page-shell fade-in"><section className="confirmation-card panel"><div className="confirmation-icon"><Check size={28} /></div><span className="eyebrow">Request submitted</span><h1>{statusLabel(booking.status)}</h1><p className="muted">Your request has been sent to {booking.providerName}. Once they accept, you can share access details and agree the visit time.</p><div className="confirmation-details"><Info label="Provider" value={booking.providerName} /><Info label="Service" value={booking.service} /><Info label="Preferred date" value={formatDate(booking.date)} /><Info label="Request status" value={statusLabel(booking.status)} /></div><RequestConnection booking={booking} onRefresh={refresh} /><div className="confirmation-actions">{booking.providerId?.startsWith('p-') && <Link className="button button-outline" to={`/demo-provider?provider=${encodeURIComponent(booking.providerId)}`}>Open demo provider workspace</Link>}<Link className="button button-primary" to="/bookings">My requests</Link><Link className="button button-outline" to="/providers">Find another service</Link></div></section></main>
+  if (error) return <main className="page-shell"><p role="alert" className="notice notice-error">{error}</p></main>
+  if (booking === undefined) return <main className="page-shell"><div className="loading-state" role="status">Loading request…</div></main>
+  if (!booking) return <main className="page-shell"><div className="empty-state"><h1>Request not found</h1><Link className="button button-primary" to="/bookings">My requests</Link></div></main>
+  const { index, stopped } = stageFor(booking)
+  return <main className="page-shell status-page">
+    <Link className="text-link back-link" to="/bookings"><ArrowLeft size={16} aria-hidden="true" />My requests</Link>
+    <header className="status-head">
+      <h1>{stopped ? statusLabel(booking.status) : ['Request sent', 'Request accepted', 'Visit agreed', 'Technician on site', 'Check-up done'][index]}</h1>
+      <p className="muted" style={{ margin: 0 }}>{booking.service} with {booking.providerName}</p>
+      <span className="status-ref">Reference {booking.id}</span>
+    </header>
+    <StatusMeter booking={booking} />
+    <div className="next-step" role="status"><strong>What happens next</strong><p>{nextStepMessage(index, stopped, booking)}</p></div>
+    <div className="confirmation-details"><Info label="Technician" value={booking.providerName} /><Info label="Service" value={booking.service} /><Info label="Preferred date" value={formatDate(booking.date)} /><Info label="Area" value={booking.area || 'To be agreed'} /></div>
+    <RequestConnection booking={booking} onRefresh={refresh} />
+    <div className="confirmation-actions">{booking.providerId?.startsWith('p-') && <Link className="button button-outline" to={`/demo-provider?provider=${encodeURIComponent(booking.providerId)}`}>Open demo technician workspace</Link>}<Link className="button button-outline" to="/providers">Book another check-up</Link></div>
+  </main>
+}
+
+// Plain-English guidance under the status meter, one line per stage.
+function nextStepMessage(index, stopped, booking) {
+  if (stopped) return booking.status === 'declined' ? 'This technician cannot take the job. Choose another technician near you.' : 'You cancelled this request. Nothing else will happen.'
+  return [
+    'The technician will accept or decline. If they accept, their contact details appear here.',
+    'Agree a visit time in the conversation below. Mention where the inverter and batteries are kept.',
+    'The visit is agreed. Make sure someone can let the technician in and show them the system.',
+    'The technician is on site checking your system.',
+    'The check-up is done. Ask the technician in the conversation if anything in their findings is unclear.',
+  ][index]
 }
 
 export function BookingsPage() {
@@ -118,17 +196,17 @@ export function BookingsPage() {
   useEffect(() => { let live = true; const load = () => getBookings().then((items) => { if (live) setBookings(items) }).catch((problem) => { if (live) setError(problem.message) }).finally(() => { if (live) setLoading(false) }); load(); window.addEventListener('storage', load); window.addEventListener('service-hub-requests-changed', load); return () => { live = false; window.removeEventListener('storage', load); window.removeEventListener('service-hub-requests-changed', load) } }, [])
   const visible = useMemo(() => bookings.filter((item) => tab === 'completed' ? item.jobStatus === 'completed' : tab === 'closed' ? ['cancelled', 'declined', 'refunded'].includes(item.status) : !['cancelled', 'declined', 'refunded'].includes(item.status) && item.jobStatus !== 'completed'), [bookings, tab])
   async function cancel(item) { setBusyId(item.id); try { await updateBookingStatus(item.id, 'cancelled'); await refresh() } catch (problem) { setError(problem.message) } finally { setBusyId('') } }
-  return <main className="page-shell fade-in"><header className="page-heading"><span className="eyebrow">Customer requests</span><h1>My requests</h1><p>See provider responses, choose whether to connect, and manage your conversations.</p></header><div className="booking-tabs" role="tablist" aria-label="Filter requests">{[['active', 'Active'], ['completed', 'Completed'], ['closed', 'Closed']].map(([value, label]) => <button type="button" role="tab" aria-selected={tab === value} key={value} onClick={() => setTab(value)}>{label}</button>)}</div>{error && <p role="alert" className="small-error">{error}</p>}{loading ? <div className="loading-state">Loading requests...</div> : visible.length ? <div className="booking-list">{visible.map((item) => <BookingCard key={item.id} booking={item} onCancel={() => cancel(item)} cancelBusy={busyId === item.id} onRefresh={refresh} />)}</div> : <div className="empty-state"><CalendarDays size={27} /><h2>No {tab} requests</h2><Link to="/providers" className="button button-primary">Find a service</Link></div>}</main>
+  return <main className="page-shell"><header className="page-heading"><h1>My requests</h1><p>See where each request has reached, and message the technician once they accept.</p></header><div className="booking-tabs" role="tablist" aria-label="Filter requests">{[['active', 'Active'], ['completed', 'Completed'], ['closed', 'Closed']].map(([value, label]) => <button type="button" role="tab" aria-selected={tab === value} key={value} onClick={() => setTab(value)}>{label}</button>)}</div>{error && <p role="alert" className="small-error">{error}</p>}{loading ? <div className="loading-state" role="status">Loading requests…</div> : visible.length ? <div className="booking-list">{visible.map((item) => <BookingCard key={item.id} booking={item} onCancel={() => cancel(item)} cancelBusy={busyId === item.id} onRefresh={refresh} />)}</div> : <div className="empty-state"><h2>{`No ${tab} requests`}</h2><p>When you book a check-up, it shows up here with its progress.</p><Link to="/providers" className="button button-primary">Book a check-up</Link></div>}</main>
 }
 
 export function BookingCard({ booking, onCancel, cancelBusy = false, providerMode = false, actionsDisabled = false, onStatusChange, onRefresh }) {
   const fields = getRequestFields(booking.serviceCategory || booking.provider?.category).filter((field) => booking.answers?.[field.key] != null && String(booking.answers[field.key]).trim())
-  return <article className="booking-card panel request-card"><div className="booking-card-head"><div><span className="eyebrow">{booking.serviceCategory}</span><h3>{booking.service}</h3><p>{providerMode ? 'Customer request' : booking.providerName} - {booking.area || 'Location to be agreed'}</p></div><span className={`status-pill ${booking.status}`}>{statusLabel(booking.status)}</span></div><div className="booking-card-info"><span><CalendarDays size={14} />{formatDate(booking.date)}</span>{booking.time && <span><Clock3 size={14} />{booking.time}</span>}<span><MapPin size={14} />{providerMode && !booking.communicationAvailable ? booking.area : booking.address || booking.area || 'Location to be agreed'}</span></div><p className="booking-description">{booking.description}</p>{booking.budget && <p className="form-help">Customer budget: NGN {booking.budget}</p>}{fields.length > 0 && <dl className="booking-answer-list">{fields.map((field) => <div key={field.key}><dt>{field.label}</dt><dd>{field.type === 'date' ? formatDate(booking.answers[field.key]) : booking.answers[field.key]}</dd></div>)}</dl>}
+  return <article className="booking-card panel request-card"><div className="booking-card-head"><div><h3>{providerMode ? booking.service : <Link to={`/booking-confirmation/${booking.id}`}>{booking.service}</Link>}</h3><p>{providerMode ? 'Customer request' : booking.providerName}, {booking.area || 'area to be agreed'}</p></div><span className={`status-pill ${booking.status}`}>{statusLabel(booking.status)}</span></div>{!providerMode && <StatusMeter booking={booking} compact />}<div className="booking-card-info"><span><CalendarDays size={14} />{formatDate(booking.date)}</span>{booking.time && <span><Clock3 size={14} />{booking.time}</span>}<span><MapPin size={14} />{providerMode && !booking.communicationAvailable ? booking.area : booking.address || booking.area || 'Location to be agreed'}</span></div><p className="booking-description">{booking.description}</p>{booking.budget && <p className="form-help">Customer budget: ₦{Number(booking.budget).toLocaleString('en-NG')}</p>}{fields.length > 0 && <dl className="booking-answer-list">{fields.map((field) => <div key={field.key}><dt>{field.label}</dt><dd>{field.type === 'date' ? formatDate(booking.answers[field.key]) : booking.answers[field.key]}</dd></div>)}</dl>}
     {providerMode && booking.status === 'pending' && <><p className="form-help">Customer contact details and the exact address stay private until you accept.</p><div className="status-actions"><button className="button button-primary" disabled={actionsDisabled} onClick={() => onStatusChange(booking, 'available')}>Accept request</button><button className="button button-outline" disabled={actionsDisabled} onClick={() => onStatusChange(booking, 'declined')}>Decline</button></div></>}
     <RequestConnection booking={booking} providerMode={providerMode} onRefresh={onRefresh} />
     {!providerMode && ['pending', 'available'].includes(booking.status) && onCancel && <div className="booking-card-actions"><button type="button" className="button button-danger button-small" disabled={cancelBusy} onClick={onCancel}>{cancelBusy ? 'Cancelling...' : 'Cancel request'}</button></div>}
-    {booking.communicationAvailable && <p className="form-help">Job status: {statusLabel(booking.jobStatus || 'not_agreed')}</p>}
-    {providerMode && booking.status === 'connected' && <div className="status-actions">{(booking.jobStatus || 'not_agreed') === 'not_agreed' && <button className="button button-outline button-small" disabled={actionsDisabled} onClick={() => onStatusChange(booking, 'accepted')}>Mark job agreed</button>}{booking.jobStatus === 'accepted' && <button className="button button-outline button-small" disabled={actionsDisabled} onClick={() => onStatusChange(booking, 'in_progress')}>Mark in progress</button>}{booking.jobStatus === 'in_progress' && <button className="button button-outline button-small" disabled={actionsDisabled} onClick={() => onStatusChange(booking, 'completed')}>Mark completed</button>}</div>}
+    {booking.communicationAvailable && <p className="form-help">Visit: {statusLabel(booking.jobStatus || 'not_agreed')}</p>}
+    {providerMode && booking.status === 'connected' && <div className="status-actions">{(booking.jobStatus || 'not_agreed') === 'not_agreed' && <button className="button button-outline button-small" disabled={actionsDisabled} onClick={() => onStatusChange(booking, 'accepted')}>Mark visit agreed</button>}{booking.jobStatus === 'accepted' && <button className="button button-outline button-small" disabled={actionsDisabled} onClick={() => onStatusChange(booking, 'in_progress')}>Mark on site</button>}{booking.jobStatus === 'in_progress' && <button className="button button-outline button-small" disabled={actionsDisabled} onClick={() => onStatusChange(booking, 'completed')}>Mark check-up done</button>}</div>}
   </article>
 }
 function Info({ label, value }) { return <div><span>{label}</span><strong>{value}</strong></div> }

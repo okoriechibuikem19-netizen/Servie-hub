@@ -1,13 +1,29 @@
-import { ArrowUpRight, Clock3, MapPin, Star } from 'lucide-react'
+import { Clock3, MapPin, Wrench } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
-import { formatStartingPrice, initials } from '../utils/format.js'
+import { formatStartingPrice } from '../utils/format.js'
 
-export default function ProviderCard({ provider, featured = false }) {
-  const colors = ['teal', 'orange', 'blue']
-  const color = colors[provider.name.length % colors.length]
+// One technician as a row in a list (not a card): name, where they work,
+// what they cover, the starting price and two clear actions.
+export default function ProviderCard({ provider }) {
   const location = useLocation()
   const returnTo = `${location.pathname}${location.search}`
-  const service = provider.services?.[0]
-  const providerCategories = provider.categories?.length ? provider.categories.join(' · ') : provider.category
-  return <article className="provider-card panel"><div className="provider-card-top"><span className={`avatar ${color}`} aria-hidden="true">{initials(provider.name)}</span><div className="provider-title"><h3>{provider.name}</h3><p>{providerCategories}</p></div>{featured && <span className="provider-featured">Service provider</span>}{provider.isDemoAccount && <span className="demo-badge" title="Fictional technician for demonstration">Demo listing</span>}</div>{service && <div className="provider-card-service"><strong>{service.name}</strong><p>{service.description || provider.bio}</p></div>}<div className="provider-meta"><span><MapPin size={14} />{provider.area}, {provider.state === 'FCT' ? 'Abuja / FCT' : provider.state || 'Lagos'}</span>{provider.rating == null ? <span className="provider-new">New on Service Hub</span> : <span><Star size={14} fill="#d57c3e" color="#d57c3e" />{provider.rating.toFixed(1)} · {provider.reviewCount} reviews</span>}<span><Clock3 size={14} />{provider.availability}</span></div><div className="provider-card-bottom"><div><span className="price-label">{provider.startingPrice == null ? 'Service pricing' : 'Indicative from'}</span><strong className="price-value">{formatStartingPrice(provider)}</strong></div><Link className="button button-outline button-small" to={`/providers/${provider.id}`} state={{ returnTo }}>View profile <ArrowUpRight size={14} /></Link></div></article>
+  const areas = provider.serviceAreas?.length ? provider.serviceAreas : [provider.area]
+  const specialisms = [...new Set((provider.services || []).map((service) => service.details?.specialism).filter(Boolean))]
+  const experience = provider.experienceYears || Number.parseInt(provider.experience, 10) || 0
+  return <li className="tech-row">
+    <div>
+      <h3><Link to={`/providers/${provider.id}`} state={{ returnTo }}>{provider.name}</Link>{provider.isDemoAccount && <span className="demo-badge" title="Fictional technician for demonstration">Demo listing</span>}</h3>
+      <p className="tech-facts">
+        <span><MapPin size={15} aria-hidden="true" />{areas.slice(0, 3).join(', ')}{areas.length > 3 ? ` and ${areas.length - 3} more` : ''}</span>
+        <span><Clock3 size={15} aria-hidden="true" />{provider.availability}</span>
+        {experience > 0 && <span>{experience} years</span>}
+      </p>
+      {specialisms.length > 0 && <p className="tech-facts" style={{ marginTop: 4 }}><span><Wrench size={15} aria-hidden="true" />{specialisms.join(', ')}</span></p>}
+    </div>
+    <div className="tech-price"><span>{provider.startingPrice == null ? 'Pricing' : 'From'}</span><strong>{formatStartingPrice(provider)}</strong></div>
+    <div className="tech-actions">
+      <Link className="button button-primary button-small" to={`/book/${provider.id}`} state={{ returnTo }}>Book {provider.name.split(' ')[0]}</Link>
+      <Link className="text-link" to={`/providers/${provider.id}`} state={{ returnTo }}>Profile<span className="sr-only"> of {provider.name}</span></Link>
+    </div>
+  </li>
 }

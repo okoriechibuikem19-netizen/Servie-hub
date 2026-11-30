@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, CalendarDays, Clock3, MapPin, ShieldQuestion, Star, Users } from 'lucide-react'
+import { ArrowLeft, Clock3, MapPin, ShieldQuestion, Star } from 'lucide-react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { getProvider, getWorkImageUrl, releaseWorkImageUrl } from '../services/api.js'
-import { categoryGroupFor } from '../data/categories.js'
-import { formatServicePrice, initials } from '../utils/format.js'
+import { formatServicePrice } from '../utils/format.js'
 
 export default function ProviderProfilePage() {
   const { id } = useParams()
@@ -11,7 +10,7 @@ export default function ProviderProfilePage() {
   const location = useLocation()
   const preview = searchParams.get('preview') === '1'
   const returnTo = preview ? '/provider' : location.state?.returnTo || '/providers'
-  const returnLabel = preview ? 'Back to provider workspace' : 'Back to providers'
+  const returnLabel = preview ? 'Back to your workspace' : 'All technicians'
   const [provider, setProvider] = useState(undefined)
   const [loadedId, setLoadedId] = useState('')
   const [workImages, setWorkImages] = useState({})
@@ -24,14 +23,42 @@ export default function ProviderProfilePage() {
       .then((entries) => { if (live) { entries.forEach(([, url]) => { if (url) urls.push(url) }); setWorkImages(Object.fromEntries(entries.filter(([, url]) => url))) } })
     return () => { live = false; urls.forEach(releaseWorkImageUrl) }
   }, [provider])
-  if (loadedId !== id) return <main className="page-shell"><div className="loading-state" role="status">Loading provider profile…</div></main>
-  if (!provider) return <main className="page-shell"><div className="empty-state"><Users size={28} /><h1>Provider not found</h1><p>This listing may no longer be available.</p><Link className="button button-primary" to="/providers">Browse services</Link></div></main>
-  const color = provider.name.length % 2 ? 'teal' : 'orange'
-  const categories = provider.categories?.length ? provider.categories : [provider.category]
-  const group = categoryGroupFor(provider.category)
+  if (loadedId !== id) return <main className="page-shell"><div className="loading-state" role="status">Loading technician…</div></main>
+  if (!provider) return <main className="page-shell"><div className="empty-state"><h1>Technician not found</h1><p>This listing may have been removed.</p><Link className="button button-primary" to="/providers">See all technicians</Link></div></main>
   const experience = provider.experienceYears || Number.parseInt(provider.experience, 10) || 0
-  const unreviewedLabel = provider.isSelfListed ? 'New on Service Hub' : 'No reviews yet'
-  return <main className="page-shell fade-in"><Link className="text-link" to={returnTo} style={{ marginBottom: 15 }}><ArrowLeft size={15} />{returnLabel}</Link>{preview && provider.published === false && <div className="notice" style={{ marginBottom: 14 }}><ShieldQuestion size={16} /><span>This profile is unpublished and not visible in customer search.</span></div>}<section className="profile-head panel"><div className="profile-person"><span className={`avatar ${color}`} aria-hidden="true">{initials(provider.name)}</span><div><span className="eyebrow">{group?.label || 'Local services'}</span><h1>{provider.name}{provider.isDemoAccount && <span className="demo-badge" title="Fictional technician for demonstration">Demo listing</span>}</h1><p>{categories.join(' · ')}{experience ? ` · ${experience} years in this field` : ''}</p><div className="provider-meta"><span><MapPin size={14} />{provider.area}</span>{provider.rating == null ? <span>{unreviewedLabel}</span> : <span><Star size={14} fill="#d57c3e" color="#d57c3e" />{provider.rating.toFixed(1)} · {provider.reviewCount} reviews</span>}</div></div></div><div className="profile-action">{provider.published === false ? <span className="status-pill pending">Unpublished</span> : <Link className="button button-primary" to={`/book/${provider.id}`} state={{ returnTo }}>Request a service <CalendarDays size={16} /></Link>}{provider.published !== false && <small>A request is not a confirmed service.</small>}</div></section><div className="profile-columns"><div><section className="profile-section panel"><h2>About</h2><p>{provider.bio || provider.introduction}</p></section><section className="profile-section panel"><h2>Services</h2>{provider.services.map((service) => <article className="service-row" key={service.id || service.name}><span><strong>{service.name}</strong>{service.description && <small>{service.description}</small>}{service.details && Object.values(service.details).filter(Boolean).length > 0 && <small>{Object.entries(service.details).filter(([, value]) => value).map(([key, value]) => `${detailLabel(key)}: ${value}`).join(' · ')}</small>}</span><strong>{formatServicePrice(service)}</strong></article>)}<p className="form-help" style={{ marginTop: 13 }}>Prices cover the listed service. Agree materials, additional work and final pricing with the provider.</p></section><section className="profile-section panel"><h2>Work examples</h2>{provider.work?.length ? provider.work.map((item, index) => <article className="work-item" key={item.id || item.title || index}>{workImages[item.id] && <img className="profile-work-image" src={workImages[item.id]} alt={item.caption || item.title || 'Work example'} />}<strong>{item.caption || item.title || `Work example ${index + 1}`}</strong>{item.description && <p>{item.description}</p>}</article>) : <p>No work examples added yet.</p>}</section><section className="profile-section panel"><h2>Reviews</h2>{provider.reviews?.length ? provider.reviews.map((review, index) => <article className="review" key={`${review.name}-${index}`}><div className="review-top"><span>{review.name}</span><span className="stars" aria-label={`${review.rating} out of 5 stars`}>{Array.from({ length: review.rating }, (_, star) => <Star key={star} size={12} fill="currentColor" />)}</span></div><p>{review.comment}</p></article>) : <p>{unreviewedLabel}. Feedback can be added after genuine completed services.</p>}</section></div><aside><section className="profile-section panel"><h2>Service area</h2><div className="aside-facts"><div className="aside-fact"><Clock3 size={17} /><span>{provider.availability}</span></div><div className="aside-fact"><MapPin size={17} /><span>Based in {provider.area}; serves {provider.serviceAreas?.join(', ') || provider.area}</span></div></div></section><section className="profile-section panel profile-transparency"><h2>Before you request</h2><p>Requests begin a conversation. Confirm service scope, schedule and final pricing with the provider before arranging the service.</p></section></aside></div></main>
+  const areas = provider.serviceAreas?.length ? provider.serviceAreas : [provider.area]
+  const work = provider.work || []
+  const reviews = provider.reviews || []
+  return <main className="page-shell">
+    <Link className="text-link back-link" to={returnTo}><ArrowLeft size={16} aria-hidden="true" />{returnLabel}</Link>
+    {preview && provider.published === false && <div className="notice" style={{ marginBottom: 16 }}><ShieldQuestion size={16} aria-hidden="true" /><span>This profile is unpublished. Customers cannot find it yet.</span></div>}
+    <section className="profile-head">
+      <div>
+        <h1>{provider.name}{provider.isDemoAccount && <span className="demo-badge" title="Fictional technician for demonstration">Demo listing</span>}</h1>
+        <p className="profile-sub">Solar technician based in {provider.area}{experience ? `, ${experience} years in the trade` : ''}.</p>
+        <p className="tech-facts"><span><Clock3 size={15} aria-hidden="true" />{provider.availability}</span>{provider.rating != null && <span><Star size={15} aria-hidden="true" />{provider.rating.toFixed(1)} from {provider.reviewCount} reviews</span>}</p>
+      </div>
+      <div className="profile-action">
+        {provider.published === false ? <span className="status-pill pending">Unpublished</span> : <Link className="button button-primary" to={`/book/${provider.id}`} state={{ returnTo }}>Book a check-up with {provider.name.split(' ')[0]}</Link>}
+        {provider.published !== false && <small>Free to request. Nothing is booked until they accept.</small>}
+      </div>
+    </section>
+    <div className="profile-columns">
+      <div>
+        <section className="profile-section"><h2>Prices</h2>
+          <div className="price-list">{provider.services.map((service) => <article className="service-row" key={service.id || service.name}><span><strong>{service.name}</strong>{service.description && <small>{service.description}</small>}{service.details && Object.values(service.details).filter(Boolean).length > 0 && <small>{Object.entries(service.details).filter(([, value]) => value).map(([key, value]) => `${detailLabel(key)}: ${value}`).join('; ')}</small>}</span><strong>{formatServicePrice(service)}</strong></article>)}</div>
+          <p className="form-help" style={{ marginTop: 12 }}>Parts are extra and always quoted before any work starts.</p>
+        </section>
+        <section className="profile-section"><h2>About {provider.name.split(' ')[0]}</h2><p>{provider.bio || provider.introduction}</p></section>
+        {work.length > 0 && <section className="profile-section"><h2>Past work</h2>{work.map((item, index) => <article className="work-item" key={item.id || item.title || index}>{workImages[item.id] && <img className="profile-work-image" src={workImages[item.id]} alt={item.caption || item.title || 'Work example'} />}<strong>{item.caption || item.title || `Work example ${index + 1}`}</strong>{item.description && <p>{item.description}</p>}</article>)}</section>}
+        <section className="profile-section"><h2>Reviews</h2>{reviews.length ? reviews.map((review, index) => <article className="review" key={`${review.name}-${index}`}><p><strong>{review.name}</strong>, {review.rating} out of 5</p><p>{review.comment}</p></article>) : <p className="muted">No reviews yet. Reviews will only come from customers after a completed check-up.</p>}</section>
+      </div>
+      <aside>
+        <section className="profile-section panel"><h2>Areas covered</h2><ul className="areas">{areas.map((area) => <li key={area}>{area}</li>)}</ul><p className="aside-fact" style={{ marginTop: 16 }}><MapPin size={17} aria-hidden="true" /><span>Based in {provider.area}, Lagos</span></p></section>
+        <section className="profile-section"><h2>Before you book</h2><p className="muted">Tell the technician what is happening and when you are free. They accept or decline. Your phone number and address are shared only if they accept.</p></section>
+      </aside>
+    </div>
+  </main>
 }
 
 function detailLabel(key) { return key.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase()) }

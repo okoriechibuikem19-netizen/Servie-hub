@@ -1,22 +1,80 @@
 import { useAuth } from '../context/authState.js'
 import { useEffect, useState } from 'react'
-import { ArrowRight, BriefcaseBusiness, Menu, RotateCcw, Search, UserRound, X } from 'lucide-react'
+import { Menu, RotateCcw, UserRound, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { resetDemoData } from '../services/api.js'
+import { brand } from '../config/brand.js'
+
+const YEAR = new Date().getFullYear()
+
+// The logo: a small battery with two of three cells charged.
+export function BrandMark() {
+  return <span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>
+}
 
 export default function SiteLayout() {
   const location = useLocation()
   const { user, logout } = useAuth()
   const [accountOpen, setAccountOpen] = useState(false)
-  function signOut() { logout(); window.location.replace('/') }
-  useEffect(() => { const frame = requestAnimationFrame(() => { if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth' }); else window.scrollTo(0, 0) }); return () => cancelAnimationFrame(frame) }, [location.pathname, location.hash])
   const [menuOpen, setMenuOpen] = useState(false)
   const [resetting, setResetting] = useState(false)
+  function signOut() { logout(); window.location.replace('/') }
+  useEffect(() => { const frame = requestAnimationFrame(() => { if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth' }); else window.scrollTo(0, 0) }); return () => cancelAnimationFrame(frame) }, [location.pathname, location.hash])
   async function reset() {
-    if (!window.confirm('Remove locally created provider profiles and saved work photos? Simulated connections and messages will be cleared. Existing booking records will remain.')) return
+    if (!window.confirm('Remove locally created technician profiles and saved work photos? Messages will be cleared. Existing requests will remain.')) return
     setResetting(true)
     await resetDemoData()
     window.location.reload()
   }
-  return <><header className="site-header"><div className="header-inner"><Link className="brand" to="/" aria-label="Service Hub home"><span className="brand-mark"><BriefcaseBusiness size={20} /></span><span className="brand-copy"><strong>Service Hub</strong><small>by Origin Labs</small></span></Link><nav className={`main-nav ${menuOpen ? 'open' : ''}`} aria-label="Main navigation"><NavLink to="/providers" onClick={() => setMenuOpen(false)}><Search size={15} />Find services</NavLink><NavLink to="/bookings" onClick={() => setMenuOpen(false)}><UserRound size={15} />My requests</NavLink><NavLink className="join-nav-action" to="/join-provider" onClick={() => setMenuOpen(false)}>Join as a provider</NavLink>{user ? <div className="account-control"><button type="button" className="account-toggle" aria-expanded={accountOpen} aria-controls="account-links" onClick={() => setAccountOpen((open) => !open)} onKeyDown={(event) => { if (event.key === 'Escape') setAccountOpen(false) }}><UserRound size={16} />Hi, {user.fullName.split(/\s+/)[0]}</button>{accountOpen && <div className="account-dropdown" id="account-links" onKeyDown={(event) => { if (event.key === 'Escape') setAccountOpen(false) }}><Link to="/bookings" onClick={() => setAccountOpen(false)}>My requests</Link><Link to="/provider" onClick={() => setAccountOpen(false)}>{user.intent === 'provider' ? 'Provider workspace' : 'Offer your services'}</Link><Link to="/demo-provider" onClick={() => setAccountOpen(false)}>Demo provider workspace</Link><button type="button" onClick={signOut}>Logout</button></div>}</div> : <><NavLink to="/login">Login</NavLink><NavLink to="/register" className="auth-register-link">Register</NavLink></>}</nav><button className="mobile-menu" type="button" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen}>{menuOpen ? <X size={19} /> : <Menu size={19} />}</button></div></header><Outlet key={user?.id || 'visitor'} /><footer className="site-footer complete-footer"><div className="footer-main"><div className="footer-brand"><Link className="brand" to="/"><span className="brand-mark"><BriefcaseBusiness size={20} /></span><span className="brand-copy"><strong>Service Hub</strong><small>by Origin Labs</small></span></Link><p>Find skilled people for the everyday things and the plans that matter, wherever you are in Nigeria.</p></div><nav className="footer-links" aria-label="Footer navigation"><span>Explore Service Hub</span><Link to="/providers">Find services</Link><Link to="/#how-it-works">How it works</Link><Link to="/join-provider">Join as a provider</Link><Link to="/bookings">My requests</Link></nav><div className="footer-contact"><span>Have a question?</span><p>We are here to help you take the next step.</p><Link className="button button-outline" to="/contact">Contact us <ArrowRight size={16} /></Link></div></div><div className="footer-bottom footer-prototype-row"><div><span className="footer-demo-note">Prototype with demo listings. No payments are taken.</span><button className="footer-reset" type="button" disabled={resetting} onClick={reset}><RotateCcw size={14} />{resetting ? 'Resetting...' : 'Reset demo'}</button></div></div><div className="footer-bottom"><span>© 2025 Origin Labs. All rights reserved.</span></div></footer></>
+  const closeAccount = (event) => { if (event.key === 'Escape') setAccountOpen(false) }
+  return <>
+    <a className="skip-link" href="#content">Skip to content</a>
+    <header className="site-header">
+      <div className="header-inner">
+        <Link className="brand" to="/" aria-label={`${brand.name} home`}><BrandMark /><span className="brand-name">{brand.name}</span></Link>
+        <nav className={`main-nav ${menuOpen ? 'open' : ''}`} id="main-nav" aria-label="Main navigation" onClick={(event) => { if (event.target.closest('a')) { setMenuOpen(false); setAccountOpen(false) } }}>
+          <NavLink to="/providers">Technicians</NavLink>
+          <NavLink to="/bookings">My requests</NavLink>
+          <NavLink to="/join-provider">For technicians</NavLink>
+          {user ? <div className="account-control">
+            <button type="button" className="account-toggle" aria-expanded={accountOpen} aria-controls="account-links" onClick={() => setAccountOpen((open) => !open)} onKeyDown={closeAccount}><UserRound size={18} aria-hidden="true" />Hi, {user.fullName.split(/\s+/)[0]}</button>
+            {accountOpen && <div className="account-dropdown" id="account-links" onKeyDown={closeAccount}>
+              <Link to="/bookings">My requests</Link>
+              <Link to="/provider">{user.intent === 'provider' ? 'Technician workspace' : 'Offer your services'}</Link>
+              <Link to="/demo-provider">Demo technician workspace</Link>
+              <button type="button" onClick={signOut}>Log out</button>
+            </div>}
+          </div> : <NavLink to="/login">Log in</NavLink>}
+        </nav>
+        <Link className="button button-primary button-small header-cta" to="/providers">Book a check-up</Link>
+        <button className="mobile-menu" type="button" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="main-nav">{menuOpen ? <X size={20} /> : <Menu size={20} />}</button>
+      </div>
+    </header>
+    <div id="content" tabIndex={-1}><Outlet key={user?.id || 'visitor'} /></div>
+    <footer className="site-footer">
+      <div className="footer-main">
+        <div>
+          <Link className="brand" to="/"><BrandMark /><span className="brand-name">{brand.name}</span></Link>
+          <p style={{ marginTop: 12 }}>{brand.tagline}. A fixed-price check of your panels, batteries, inverter and wiring, and a straight answer about what is wrong.</p>
+        </div>
+        <nav className="footer-links" aria-label="Footer">
+          <span className="footer-heading">Customers</span>
+          <Link to="/providers">Book a check-up</Link>
+          <Link to="/#how-it-works">How the check-up works</Link>
+          <Link to="/bookings">My requests</Link>
+          <Link to="/contact">Contact us</Link>
+        </nav>
+        <nav className="footer-links" aria-label="For technicians">
+          <span className="footer-heading">Technicians</span>
+          <Link to="/join-provider">Join as a technician</Link>
+          <Link to="/provider">Technician workspace</Link>
+        </nav>
+      </div>
+      <div className="footer-bottom">
+        <span>Prototype with demo listings. No payments are taken.</span>
+        <button className="footer-reset" type="button" disabled={resetting} onClick={reset}><RotateCcw size={14} aria-hidden="true" />{resetting ? 'Resetting…' : 'Reset demo'}</button>
+        <span>© {YEAR} {brand.name}</span>
+      </div>
+    </footer>
+  </>
 }
