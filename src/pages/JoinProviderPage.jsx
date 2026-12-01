@@ -108,7 +108,7 @@ export default function JoinProviderPage() {
 }
 
 function AccountStep({ profile, setField, errors }) {
-  return <div className="wizard-fields"><p className="muted">You are creating a profile for {profile.fullName}. Your account email is {profile.email}.</p><Field label="Phone number" name="phone" type="tel" value={profile.phone} error={errors.phone} onChange={(value) => setField('phone', value)} autoComplete="tel" placeholder="08012345678" /><p className="form-help">Your contact details are shared with a customer only after you accept their request.</p></div>
+  return <div className="wizard-fields"><p className="muted">You are creating a profile for {profile.fullName}. Your account email is {profile.email}.</p><Field label="Phone number" name="phone" type="tel" value={profile.phone} error={errors.phone} onChange={(value) => setField('phone', value)} autoComplete="tel" placeholder="08012345678" /><p className="form-help">Your contact details are shared with a customer only after they pay the connection fee.</p></div>
 }
 
 function ProfileStep({ profile, setField, toggleCategory, errors }) {

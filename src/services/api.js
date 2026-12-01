@@ -332,8 +332,11 @@ function requestPreview(booking) {
 
 // All payment and access operations here are browser simulations, not security.
 export function getConnectionFee() { return { amount: marketplaceConfig.connectionFee, currency: marketplaceConfig.currency, illustrative: true, enabled: marketplaceConfig.connectionFeeEnabled } }
-// With the fee off, "available" means the technician accepted: contact opens immediately.
+// With the fee on: available → customer pays (simulated) → connected.
+// With the fee off, "available" means the artisan accepted: contact opens immediately.
 const feeEnabled = () => marketplaceConfig.connectionFeeEnabled
+const contactLockedMessage = () => feeEnabled() ? 'Communication opens only after connection-fee confirmation.' : 'Contact details are shared only after the artisan accepts the request.'
+const chatLockedMessage = () => feeEnabled() ? 'Communication is not available before fee confirmation.' : 'Messaging is not available until the artisan accepts the request.'
 const noFeeConnection = (at) => ({ state: 'not_required', confirmedAt: at })
 export function getCustomerId() { return requireCurrentUser().id }
 function normalizeRequest(item) {
@@ -416,7 +419,7 @@ export async function respondToRequest(providerId, requestId, response) {
   return delay(providerView(updated))
 }
 export async function simulateConnectionPayment(requestId, { customerId = getCustomerId() } = {}) {
-  if (!feeEnabled()) throw new Error('There is no connection fee. Contact opens when the technician accepts.')
+  if (!feeEnabled()) throw new Error('There is no connection fee. Contact opens when the artisan accepts.')
   let newlyConfirmed = false
   const updated = await mutateRequest(requestId, (item) => {
     authorize(item, { role: 'customer', customerId })
@@ -444,14 +447,14 @@ export async function updateBookingStatus(id, status, { providerId, customerId =
 }
 export async function getRequestContact(requestId, actor) {
   const item = findRequest(requestId); authorize(item, actor)
-  if (!hasConnection(item)) throw new Error('Contact details are shared only after the technician accepts the request.')
+  if (!hasConnection(item)) throw new Error(contactLockedMessage())
   if (actor.role === 'provider') return delay({ name: item.customerName, phone: item.phone || '', email: item.email || '', address: item.address || '' })
   const provider = requireProvider(item.providerId)
   return delay({ name: provider.name, phone: provider.phone || '', email: provider.email || '' })
 }
 export async function getRequestMessages(requestId, actor) {
   const item = findRequest(requestId); authorize(item, actor)
-  if (!hasConnection(item)) throw new Error('Messaging is not available until the technician accepts the request.')
+  if (!hasConnection(item)) throw new Error(chatLockedMessage())
   return delay(item.messages)
 }
 export async function sendRequestMessage(requestId, actor, text) {
@@ -459,7 +462,7 @@ export async function sendRequestMessage(requestId, actor, text) {
   if (!body || body.length > 2000) throw new Error('Write a message between 1 and 2,000 characters.')
   const updated = await mutateRequest(requestId, (item) => {
     authorize(item, actor)
-    if (!hasConnection(item)) throw new Error('Messaging is not available until the technician accepts the request.')
+    if (!hasConnection(item)) throw new Error(chatLockedMessage())
     return { ...item, messages: [...item.messages, { id: crypto.randomUUID(), role: actor.role, body, createdAt: new Date().toISOString() }] }
   })
   return delay(updated.messages)

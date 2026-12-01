@@ -12,7 +12,7 @@ import { requestStages, stageFor } from '../src/utils/requestStages.js'
 //   { status: 'declined' }
 
 test('the status meter has five stages in order', () => {
-  assert.deepEqual(requestStages, ['Sent', 'Accepted', 'Visit agreed', 'On site', 'Done'])
+  assert.deepEqual(requestStages, ['Sent', 'Available', 'Connected', 'Job agreed', 'Done'])
 })
 
 test('stageFor maps each request state to the right meter segment', () => {

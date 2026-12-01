@@ -55,7 +55,7 @@ test('registration validation, case-insensitive duplicates, generic login errors
   await assert.rejects(api.getBookings(), /Log in/)
 })
 
-test('owned requests, safe previews, accepting opens communication, and independent accounts', async () => {
+test('owned requests, safe previews, free availability, paid communication and independent accounts', async () => {
   const { profile } = await tutor()
   const customer = await account('maxwell@example.com')
   const item = await api.createBooking({ ...payload(profile.id), customerId: 'forged' })
@@ -68,15 +68,16 @@ test('owned requests, safe previews, accepting opens communication, and independ
   assert.equal(preview.answers.attention, 'Kitchen sockets stopped working')
   for (const key of ['customerName', 'phone', 'email', 'address', 'messages']) assert.equal(key in preview, false)
   assert.equal(JSON.stringify(preview).includes('maxwell@example.com'), false)
-  const accepted = await api.respondToRequest(profile.id, item.id, 'available')
-  assert.equal(accepted.status, 'connected')
-  assert.equal(accepted.connection.state, 'not_required')
-  // Accepting twice is harmless and keeps the original timestamp.
-  assert.equal((await api.respondToRequest(profile.id, item.id, 'available')).connection.confirmedAt, accepted.connection.confirmedAt)
-  assert.deepEqual(await api.getRequestMessages(item.id, { role: 'provider', providerId: profile.id }), [])
+  await api.respondToRequest(profile.id, item.id, 'available')
+  await assert.rejects(api.getRequestMessages(item.id, { role: 'provider', providerId: profile.id }), /not available/)
   await login('maxwell@example.com')
-  assert.equal((await api.getBooking(item.id)).communicationAvailable, true)
-  await assert.rejects(api.simulateConnectionPayment(item.id), /no connection fee/)
+  assert.equal((await api.getBooking(item.id)).connectionFee.amount, 1000)
+  assert.equal((await api.getBooking(item.id)).communicationAvailable, false)
+  // Paying twice at the same moment confirms once and keeps the first timestamp.
+  const paid = await Promise.all([api.simulateConnectionPayment(item.id), api.simulateConnectionPayment(item.id)])
+  assert.equal(paid.filter((result) => result.newlyConfirmed).length, 1)
+  const timestamp = paid[0].request.connection.confirmedAt
+  assert.equal((await api.simulateConnectionPayment(item.id)).request.connection.confirmedAt, timestamp)
   await api.sendRequestMessage(item.id, { role: 'customer' }, 'Can we discuss the lesson?')
   await login('tutor@example.com')
   assert.equal((await api.getRequestContact(item.id, { role: 'provider', providerId: profile.id })).phone, '08012345678')
@@ -120,24 +121,23 @@ test('decline, cancellation, failed save and genuine job/support states remain s
   await login('tutor@example.com')
   await api.respondToRequest(profile.id, declined.id, 'declined')
   await login('maxwell@example.com')
-  assert.equal((await api.getBooking(declined.id)).communicationAvailable, false)
-  await assert.rejects(api.getRequestContact(declined.id, { role: 'customer' }), /only after/)
+  await assert.rejects(api.simulateConnectionPayment(declined.id), /must be available/)
   const cancelled = await api.createBooking(payload(profile.id))
   await api.updateBookingStatus(cancelled.id, 'cancelled')
   const item = await api.createBooking(payload(profile.id))
   await login('tutor@example.com')
   await assert.rejects(api.respondToRequest(profile.id, cancelled.id, 'available'), /already received/)
   await assert.rejects(api.updateBookingStatus(item.id, 'accepted', { providerId: profile.id }), /not available/)
-  const save = window.localStorage.setItem
-  window.localStorage.setItem = () => { throw Error('Storage blocked') }
-  await assert.rejects(api.respondToRequest(profile.id, item.id, 'available'), /could not be saved/)
-  window.localStorage.setItem = save
-  await login('maxwell@example.com')
-  assert.equal((await api.getBooking(item.id)).communicationAvailable, false)
-  await login('tutor@example.com')
   await api.respondToRequest(profile.id, item.id, 'available')
   await login('maxwell@example.com')
-  await assert.rejects(api.requestConnectionRefund(item.id, 'The provider has not replied.'), /no connection fee/)
+  const save = window.localStorage.setItem
+  window.localStorage.setItem = () => { throw Error('Storage blocked') }
+  await assert.rejects(api.simulateConnectionPayment(item.id), /could not be saved/)
+  window.localStorage.setItem = save
+  assert.equal((await api.getBooking(item.id)).communicationAvailable, false)
+  await api.simulateConnectionPayment(item.id)
+  await api.requestConnectionRefund(item.id, 'The provider has not replied.')
+  assert.equal((await api.getBooking(item.id)).support.state, 'local_review_required')
   await login('tutor@example.com')
   for (const status of ['accepted', 'in_progress', 'completed']) await api.updateBookingStatus(item.id, status, { providerId: profile.id })
   await login('maxwell@example.com')
@@ -161,8 +161,9 @@ test('seeded provider demo supports owned requests and communication without exp
   await assert.rejects(api.getProviderRequests('p-emeka'), /another account/)
   api.selectDemoProvider('p-emeka')
   assert.ok((await api.getProviderRequests('p-emeka')).some((record) => record.id === item.id))
-  await assert.rejects(api.getRequestContact(item.id, { role: 'provider', providerId: 'p-emeka' }), /only after/)
   await api.respondToRequest('p-emeka', item.id, 'available')
+  await assert.rejects(api.getRequestContact(item.id, { role: 'provider', providerId: 'p-emeka' }), /only after/)
+  await api.simulateConnectionPayment(item.id)
   await api.sendRequestMessage(item.id, { role: 'provider', providerId: 'p-emeka' }, 'Let us discuss the lesson.')
   assert.equal((await api.getRequestContact(item.id, { role: 'provider', providerId: 'p-emeka' })).phone, '08012345678')
   assert.equal((await api.getRequestMessages(item.id, { role: 'customer' })).length, 1)
@@ -206,6 +207,7 @@ test('seeded providers are fictional demo listings with no invented contact deta
     const request = await api.createBooking({ ...payload(provider.id), service: service.name, serviceCategory: category, answers: answersFor(category) })
     api.selectDemoProvider(provider.id)
     await api.respondToRequest(provider.id, request.id, 'available')
+    await api.simulateConnectionPayment(request.id)
     const contact = await api.getRequestContact(request.id, { role: 'customer' })
     assert.equal(contact.phone, '')
     assert.equal(contact.email, '')

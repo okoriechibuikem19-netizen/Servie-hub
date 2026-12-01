@@ -5,9 +5,9 @@ import { readLocation } from '../data/locations.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, CalendarDays, Clock3, MapPin, TriangleAlert } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { createBooking, getBooking, getBookings, getProvider, updateBookingStatus } from '../services/api.js'
+import { createBooking, getBooking, getBookings, getConnectionFee, getProvider, updateBookingStatus } from '../services/api.js'
 import { getRequestFields } from '../data/categories.js'
-import { formatDate, formatServicePrice, statusLabel } from '../utils/format.js'
+import { formatDate, formatMoney, formatServicePrice, statusLabel } from '../utils/format.js'
 import { StatusMeter } from '../components/BatteryMeter.jsx'
 import { stageFor } from '../utils/requestStages.js'
 
@@ -115,7 +115,7 @@ export function BookingFormPage() {
           </div>
         </section>
         <div className="booking-submit">
-          <p className="form-help">Free to send. Your phone number and address are shared only if {firstName} accepts. Saved in this browser for this prototype.</p>
+          <p className="form-help">Sending a request is free. If {firstName} is available, you can choose to pay the {formatMoney(getConnectionFee().amount)} connection fee to see each other's phone numbers and chat. You agree the job price directly. Saved in this browser for this prototype.</p>
           <button type="submit" className="button button-primary button-block" disabled={submitting}>{submitting ? 'Sending…' : 'Send request'}</button>
         </div>
       </form>
@@ -162,7 +162,7 @@ export function BookingConfirmationPage() {
   return <main className="page-shell status-page">
     <Link className="text-link back-link" to="/bookings"><ArrowLeft size={16} aria-hidden="true" />My requests</Link>
     <header className="status-head">
-      <h1>{stopped ? statusLabel(booking.status) : ['Request sent', 'Request accepted', 'Visit agreed', 'Technician on site', 'Check-up done'][index]}</h1>
+      <h1>{stopped ? statusLabel(booking.status) : ['Request sent', 'Available to discuss', 'Connected', 'Job agreed', 'Job done'][index]}</h1>
       <p className="muted" style={{ margin: 0 }}>{booking.service} with {booking.providerName}</p>
       <span className="status-ref">Reference {booking.id}</span>
     </header>
@@ -175,14 +175,16 @@ export function BookingConfirmationPage() {
 }
 
 // Plain-English guidance under the status meter, one line per stage.
+// Plain-English guidance under the status meter, one line per stage.
 function nextStepMessage(index, stopped, booking) {
-  if (stopped) return booking.status === 'declined' ? 'This technician cannot take the job. Choose another technician near you.' : 'You cancelled this request. Nothing else will happen.'
+  const fee = formatMoney(booking.connectionFee?.amount ?? getConnectionFee().amount)
+  if (stopped) return booking.status === 'declined' ? 'This artisan cannot take the job. No connection fee is due. Choose another artisan near you.' : 'You cancelled this request. No connection fee is due.'
   return [
-    'The technician will accept or decline. If they accept, their contact details appear here.',
-    'Agree a visit time in the conversation below. Mention where the inverter and batteries are kept.',
-    'The visit is agreed. Make sure someone can let the technician in and show them the system.',
-    'The technician is on site checking your system.',
-    'The check-up is done. Ask the technician in the conversation if anything in their findings is unclear.',
+    'The artisan will say whether they are available. Sending a request is free, and your phone number stays private.',
+    `They are available. If you want to continue, pay the ${fee} connection fee below to see their phone number and chat privately.`,
+    'You are connected. Agree the job, timing and final price with the artisan in the conversation below.',
+    'The job is agreed. Pay the artisan directly for the work, as you agreed together.',
+    'The artisan marked the job as done.',
   ][index]
 }
 
@@ -202,7 +204,7 @@ export function BookingsPage() {
 export function BookingCard({ booking, onCancel, cancelBusy = false, providerMode = false, actionsDisabled = false, onStatusChange, onRefresh }) {
   const fields = getRequestFields(booking.serviceCategory || booking.provider?.category).filter((field) => booking.answers?.[field.key] != null && String(booking.answers[field.key]).trim())
   return <article className="booking-card panel request-card"><div className="booking-card-head"><div><h3>{providerMode ? booking.service : <Link to={`/booking-confirmation/${booking.id}`}>{booking.service}</Link>}</h3><p>{providerMode ? 'Customer request' : booking.providerName}, {booking.area || 'area to be agreed'}</p></div><span className={`status-pill ${booking.status}`}>{statusLabel(booking.status)}</span></div>{!providerMode && <StatusMeter booking={booking} compact />}<div className="booking-card-info"><span><CalendarDays size={14} />{formatDate(booking.date)}</span>{booking.time && <span><Clock3 size={14} />{booking.time}</span>}<span><MapPin size={14} />{providerMode && !booking.communicationAvailable ? booking.area : booking.address || booking.area || 'Location to be agreed'}</span></div><p className="booking-description">{booking.description}</p>{booking.budget && <p className="form-help">Customer budget: ₦{Number(booking.budget).toLocaleString('en-NG')}</p>}{fields.length > 0 && <dl className="booking-answer-list">{fields.map((field) => <div key={field.key}><dt>{field.label}</dt><dd>{field.type === 'date' ? formatDate(booking.answers[field.key]) : booking.answers[field.key]}</dd></div>)}</dl>}
-    {providerMode && booking.status === 'pending' && <><p className="form-help">Customer contact details and the exact address stay private until you accept.</p><div className="status-actions"><button className="button button-primary" disabled={actionsDisabled} onClick={() => onStatusChange(booking, 'available')}>Accept request</button><button className="button button-outline" disabled={actionsDisabled} onClick={() => onStatusChange(booking, 'declined')}>Decline</button></div></>}
+    {providerMode && booking.status === 'pending' && <><p className="form-help">Responding is free. The customer's phone number and exact address stay private until they pay the connection fee. Saying you are available does not confirm the job.</p><div className="status-actions"><button className="button button-primary" disabled={actionsDisabled} onClick={() => onStatusChange(booking, 'available')}>Available to discuss</button><button className="button button-outline" disabled={actionsDisabled} onClick={() => onStatusChange(booking, 'declined')}>Decline</button></div></>}
     <RequestConnection booking={booking} providerMode={providerMode} onRefresh={onRefresh} />
     {!providerMode && ['pending', 'available'].includes(booking.status) && onCancel && <div className="booking-card-actions"><button type="button" className="button button-danger button-small" disabled={cancelBusy} onClick={onCancel}>{cancelBusy ? 'Cancelling...' : 'Cancel request'}</button></div>}
     {booking.communicationAvailable && <p className="form-help">Visit: {statusLabel(booking.jobStatus || 'not_agreed')}</p>}
