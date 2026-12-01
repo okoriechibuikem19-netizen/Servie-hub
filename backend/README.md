@@ -1,6 +1,6 @@
-# Backend (Spring Boot 4.2, Java 21, MongoDB)
+# Service Hub backend (Spring Boot 4.2, Java 21, MongoDB)
 
-Auth only for now: register, log in, who am I, log out. Server-side sessions are stored in MongoDB.
+Auth only for now: register, log in, who am I, log out. Server-side sessions are stored in MongoDB, in the `servicehub` database.
 
 ## Requirements
 
@@ -38,7 +38,19 @@ cd "C:\Users\USER\Desktop\MyProjects\Chisom service hub\Service-hub\backend"
 
 ## Why MongoDB runs as a replica set
 
-MongoDB only allows **multi-document transactions** on a replica set; a standalone server refuses them. Later features need them, for example "approve the quote **and** record the payment" must happen together or not at all. A one-member replica set gives local development the same behaviour as production. The compose healthcheck runs `rs.initiate()` once, on first start.
+MongoDB only allows **multi-document transactions** on a replica set; a standalone server refuses them. Later features need them, for example "record the connection-fee payment **and** unlock both phone numbers" must happen together or not at all. A one-member replica set gives local development the same behaviour as production. The compose healthcheck runs `rs.initiate()` once, on first start.
+
+## Upgrading from the solar version
+
+The database was renamed from `solar` to `servicehub`, and the container from `solar-mongo` to `servicehub-mongo`. The app creates the new database and its indexes by itself on first start. If you ever ran the solar version, remove the old container and database:
+
+```powershell
+docker rm -f solar-mongo
+docker compose up -d
+docker compose exec mongo mongosh --quiet --eval "db.getSiblingDB('solar').dropDatabase()"
+```
+
+The first command fails harmlessly with "No such container" if the old container never existed.
 
 ## API
 
@@ -89,8 +101,8 @@ Branch on `code`, never on the text. The codes are:
 - **Sessions:** stored in the MongoDB `sessions` collection, expiring after 7 days of inactivity. The browser holds only a random ID, in an HttpOnly, SameSite=Lax cookie that is Secure outside the `local` profile.
 - **Session fixation:** login always issues a new session ID and a new CSRF token.
 - **Login rate limiting:** 5 wrong passwords per email and 30 attempts per IP, within 15 minutes. The counters are in memory, so move them to MongoDB or Redis if you run more than one server.
-- **Roles:** registering always creates a CUSTOMER. TECHNICIAN and ADMIN can't be self-assigned; for now they are set directly in the database.
+- **Roles:** only CUSTOMER and ADMIN. Registering always creates a CUSTOMER; ADMIN can never be self-assigned and is set directly in the database for now. There is no artisan role: being an artisan will come from owning a provider profile, so one account can both request and offer services.
 
 ## Database changes (migrations)
 
-Indexes are created in code on startup, before the server accepts requests. Each change is a numbered class in `src/main/java/ng/solar/backend/migration`, e.g. `V001UsersIndexes`. Applied versions are recorded in `schema_migrations`. To change the database, add `V002…` with the next number. Never edit a migration that has already run, and make each one safe to run twice.
+Indexes are created in code on startup, before the server accepts requests. Each change is a numbered class in `src/main/java/ng/servicehub/backend/migration`, e.g. `V001UsersIndexes`. Applied versions are recorded in `schema_migrations`. To change the database, add `V002…` with the next number. Never edit a migration that has already run, and make each one safe to run twice.

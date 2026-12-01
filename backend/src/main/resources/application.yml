@@ -1,10 +1,10 @@
 spring:
   application:
-    name: solar-backend
+    name: servicehub-backend
   mongodb:
     # replicaSet=rs0 matches docker-compose.yml. Override with the MONGODB_URI
     # environment variable in other environments.
-    uri: ${MONGODB_URI:mongodb://localhost:27017/solar?replicaSet=rs0}
+    uri: ${MONGODB_URI:mongodb://localhost:27017/servicehub?replicaSet=rs0}
   mvc:
     problemdetails:
       enabled: false  # we return our own ApiError JSON everywhere

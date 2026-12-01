@@ -1,0 +1,47 @@
+package ng.servicehub.backend.auth;
+
+import java.util.List;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import ng.servicehub.backend.user.Role;
+import ng.servicehub.backend.user.User;
+
+/** Request and response bodies for the auth endpoints. */
+public final class AuthDtos {
+
+	private AuthDtos() {
+	}
+
+	/**
+	 * Registration input. There is deliberately no "role" field: whatever a
+	 * client sends, a new account is always a CUSTOMER.
+	 * Password: 8 to 72 characters with a letter and a number. 72 is BCrypt's
+	 * limit (it only reads the first 72 bytes), so longer passwords are refused
+	 * instead of being silently cut short.
+	 */
+	public record RegisterRequest(
+			@NotBlank(message = "Enter your full name.") @Size(min = 2, max = 100, message = "Use 2 to 100 characters.") String fullName,
+			@NotBlank(message = "Enter your email address.") @Email(message = "Enter a valid email address.") @Size(max = 254, message = "Use at most 254 characters.") String email,
+			@NotBlank(message = "Enter a password.") @Size(min = 8, max = 72, message = "Use 8 to 72 characters.")
+			@Pattern(regexp = "^(?=.*\\p{L})(?=.*\\d).*$", message = "Include at least one letter and one number.") String password) {
+	}
+
+	public record LoginRequest(
+			@NotBlank(message = "Enter your email address.") @Size(max = 254) String email,
+			@NotBlank(message = "Enter your password.") @Size(max = 200) String password) {
+	}
+
+	/** What the frontend may see about an account. Never includes the password hash. */
+	public record UserResponse(String id, String fullName, String email, List<Role> roles) {
+		public static UserResponse from(User user) {
+			return new UserResponse(user.getId(), user.getFullName(), user.getEmail(),
+					user.getRoles().stream().sorted().toList());
+		}
+	}
+
+	public record CsrfResponse(String token, String headerName, String parameterName) {
+	}
+}

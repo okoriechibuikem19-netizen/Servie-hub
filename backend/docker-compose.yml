@@ -3,7 +3,7 @@
 # Why a replica set with only one node?
 # MongoDB only supports multi-document transactions on a replica set (or a
 # sharded cluster). A plain standalone server rejects them. Later features,
-# such as "mark the quote approved AND record the payment" in one step, need
+# such as "record the connection-fee payment AND unlock contacts" in one step, need
 # transactions so that either both writes happen or neither does. Running a
 # one-member replica set locally gives us the same behaviour as production
 # without needing three servers.
@@ -17,7 +17,7 @@
 services:
   mongo:
     image: mongo:8.0
-    container_name: solar-mongo
+    container_name: servicehub-mongo
     command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
     ports:
       - "127.0.0.1:27017:27017"
