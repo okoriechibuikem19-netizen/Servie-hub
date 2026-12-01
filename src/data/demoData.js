@@ -3,7 +3,7 @@
 // carries isDemoAccount: true and is labelled "Demo listing" in the UI.
 // Prices are illustrative placeholders, not validated pricing.
 import { categoryGroupFor } from './categories.js'
-import { CHECKUP_PRICE, SOLAR_CATEGORY } from './serviceConfig.js'
+import { SOLAR_CATEGORY } from './serviceConfig.js'
 
 function makeService(category, id, name, description, pricingType, price, details = {}) {
   return { id, category, name, description, pricingType, price, details }
@@ -42,7 +42,7 @@ function makeProvider(id, name, category, area, availability, bio, services, ser
 const solar = (id, name, description, pricingType, price, specialism) => makeService(SOLAR_CATEGORY, id, name, description, pricingType, price, specialism ? { specialism } : {})
 
 // The standard check-up every technician offers, so customers compare like with like.
-const healthCheck = (prefix) => solar(`${prefix}-check`, 'Solar health check', 'On-site check of panels, batteries, inverter and wiring safety, with a written report.', 'fixed', CHECKUP_PRICE)
+const healthCheck = (prefix) => solar(`${prefix}-check`, 'Solar health check', 'On-site check of panels, batteries, inverter and wiring safety, with a written report.', 'fixed', 15000)
 
 export const demoProviders = [
   makeProvider('p-emeka', 'Emeka Nwosu', SOLAR_CATEGORY, 'Yaba', 'Available today', 'Hybrid inverter and lithium battery specialist. Most visits start with batteries that no longer last the night.', [

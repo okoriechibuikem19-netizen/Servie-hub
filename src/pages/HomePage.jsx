@@ -1,11 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Check, Minus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import ProviderCard from '../components/ProviderCard.jsx'
 import { NightMeter } from '../components/BatteryMeter.jsx'
-import { CHECKUP_PRICE } from '../data/serviceConfig.js'
 import { getProviders } from '../services/api.js'
-import { formatMoney } from '../utils/format.js'
 
 const checks = [
   ['Solar panels', 'Dust and bird droppings, shade from new buildings or trees, cracked cells, loose mounts, and what the panels actually produce in the sun.'],
@@ -42,7 +39,6 @@ export default function HomePage() {
   const [error, setError] = useState('')
   useEffect(() => { let live = true; getProviders().then((items) => { if (live) setProviders(items) }).catch(() => { if (live) setError('Technicians could not load. Open the technicians page to try again.') }); return () => { live = false } }, [])
   const areas = [...new Set((providers || []).flatMap((provider) => provider.serviceAreas || [provider.area]))].sort()
-  const price = formatMoney(CHECKUP_PRICE)
 
   return <main>
     <section className="hero band-inner">
@@ -50,7 +46,6 @@ export default function HomePage() {
         <div>
           <h1>Is your inverter going off at night?</h1>
           <p className="lede">Batteries that used to last till morning now die before 3am. When light comes, they still don&apos;t charge full. One visit from a solar technician tells you why.</p>
-          <p className="hero-price"><span className="reading">{price}</span><span className="muted">fixed, for panels, batteries, inverter and wiring.</span></p>
           <div className="hero-actions">
             <Link className="button button-primary" to="/providers">Book a check-up</Link>
             <a className="text-link" href="#what-we-check">See what we check</a>
@@ -85,30 +80,6 @@ export default function HomePage() {
         <ol className="steps">
           {steps.map(([title, text]) => <li key={title}><div><h3>{title}</h3><p>{text}</p></div></li>)}
         </ol>
-      </div>
-    </section>
-
-    <section className="band" aria-labelledby="price-title">
-      <div className="band-inner price-block">
-        <div>
-          <h2 id="price-title">One fixed price</h2>
-          <p className="price-figure">{price}</p>
-          <p className="muted">For the check-up, anywhere we cover in Lagos. Illustrative price for this prototype.</p>
-          <Link className="button button-primary" to="/providers">Book a check-up</Link>
-        </div>
-        <div className="price-lists">
-          <div className="included"><h3>Included</h3><ul>
-            <li><Check size={18} aria-hidden="true" />One visit to your home or shop</li>
-            <li><Check size={18} aria-hidden="true" />All four checks: panels, batteries, inverter, wiring</li>
-            <li><Check size={18} aria-hidden="true" />Small fixes like settings and loose terminals, on the spot</li>
-            <li><Check size={18} aria-hidden="true" />A written report you keep</li>
-          </ul></div>
-          <div className="excluded"><h3>Not included</h3><ul>
-            <li><Minus size={18} aria-hidden="true" />Replacement batteries, panels or parts</li>
-            <li><Minus size={18} aria-hidden="true" />Repair work, which is quoted separately</li>
-            <li><Minus size={18} aria-hidden="true" />New installations or system upgrades</li>
-          </ul></div>
-        </div>
       </div>
     </section>
 

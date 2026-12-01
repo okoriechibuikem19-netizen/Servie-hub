@@ -4,13 +4,6 @@ import { isCategoryEnabled, SOLAR_CATEGORY } from './serviceConfig.js'
 // Use `serviceGroups` / `categories` below for anything customers see.
 export const allServiceGroups = [
 	{
-		id: 'solar',
-		label: 'Solar & Power',
-		description: 'Health checks and repairs for home and small-business solar systems.',
-		accent: 'teal',
-		categories: [SOLAR_CATEGORY],
-	},
-	{
 		id: 'home-repairs',
 		label: 'Home & Repairs',
 		description: 'Help with everyday fixes and home projects.',
@@ -37,6 +30,13 @@ export const allServiceGroups = [
 		description: 'Find personal-care providers for a day out or a special occasion.',
 		accent: 'coral',
 		categories: ['Makeup artist', 'Hairstylist', 'Barber'],
+	},
+	{
+		id: 'solar',
+		label: 'Solar & Power',
+		description: 'Health checks and repairs for home and small-business solar systems.',
+		accent: 'teal',
+		categories: [SOLAR_CATEGORY],
 	},
 ]
 
