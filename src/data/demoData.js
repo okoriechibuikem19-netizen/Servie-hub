@@ -35,6 +35,10 @@ function makeProvider(id, name, category, area, availability, bio, services, ser
     experience: experienceYears ? `${experienceYears} years` : '',
     published: true,
     isDemoAccount: true,
+    // Demo only: marks these fictional listings as having passed ID and guarantor checks.
+    // Self-registered profiles never get this until a real verification process exists.
+    idChecked: true,
+    jobsCompleted: 0,
   }
 }
 

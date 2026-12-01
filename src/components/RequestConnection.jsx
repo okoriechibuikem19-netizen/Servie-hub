@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { MessageSquare, ShieldCheck } from 'lucide-react'
-import { getRequestContact, getRequestMessages, requestConnectionRefund, sendRequestMessage, simulateConnectionPayment } from '../services/api.js'
-import { formatMoney } from '../utils/format.js'
+import { CircleCheck, Lock, Phone, Send } from 'lucide-react'
+import { getRequestContact, getRequestMessages, requestConnectionRefund, sendRequestMessage, simulateConnectionPayment, updateBookingStatus } from '../services/api.js'
+import { formatMoney, initials } from '../utils/format.js'
 
-// What each side sees about contact and chat for one request:
-// before the fee is paid → a gate (pay, wait, or "nothing due");
-// after → both contacts and a private conversation, plus support if the artisan goes quiet.
+// Everything about contact and chat for one request.
+// Before the fee is paid: the artisan's reply as a card (connect, wait, or declined).
+// After: a private chat with both phone numbers, plus support if the artisan goes quiet.
 export default function RequestConnection({ booking, providerMode = false, onRefresh }) {
   const [contact, setContact] = useState(null)
   const [messages, setMessages] = useState([])
@@ -17,6 +17,9 @@ export default function RequestConnection({ booking, providerMode = false, onRef
   const lock = useRef(false)
   const actor = providerMode ? { role: 'provider', providerId: booking.providerId } : { role: 'customer' }
   const fee = booking.connectionFee || { amount: 0, enabled: false }
+  const price = formatMoney(fee.amount)
+  const artisanName = booking.provider?.name || booking.providerName || 'The artisan'
+  const artisanFirst = artisanName.split(' ')[0]
   useEffect(() => {
     if (!booking.communicationAvailable) return undefined
     let live = true
@@ -30,37 +33,71 @@ export default function RequestConnection({ booking, providerMode = false, onRef
     lock.current = true; setBusy(true); setError('')
     try { await operation(); await onRefresh?.() } catch (problem) { setError(problem.message) } finally { lock.current = false; setBusy(false) }
   }
-  const price = formatMoney(fee.amount)
+  const errorLine = error && <p role="alert" className="small-error">{error}</p>
 
-  if (!providerMode && booking.status === 'available' && !booking.provider) return <section className="connection-gate"><p>This artisan&apos;s profile is no longer available. No connection fee is due.</p></section>
+  // ---- Before connecting ---------------------------------------------------
+  if (!booking.communicationAvailable) {
+    // A new request already shows "Available to discuss / Decline" with its own explanation.
+    if (providerMode && booking.status === 'pending') return errorLine || null
+    if (providerMode) return <section className="connection-gate">
+      <p>{booking.status === 'available' ? <><strong>You said you&apos;re available.</strong> The customer&apos;s number, address and the chat open if they pay the {price} connection fee. Replying cost you nothing.</>
+        : booking.status === 'declined' ? 'You declined this request.'
+        : booking.status === 'cancelled' ? 'The customer cancelled this request.'
+        : booking.status === 'archived' ? 'Past request kept for your records.'
+        : 'Say whether you are free. The customer’s number and address stay private until they connect.'}</p>
+      {errorLine}
+    </section>
 
-  if (!booking.communicationAvailable) return <section className="connection-gate">
-    {booking.status === 'available'
-      ? (providerMode
-        ? <p><strong>You said you&apos;re available.</strong> The customer&apos;s phone number, exact address and the chat open only if they pay the {price} connection fee. Responding cost you nothing.</p>
-        : <>
-          <h3>Connect for {price}</h3>
-          <p>The artisan is available to discuss your job. Pay the Service Hub connection fee to see each other&apos;s phone numbers and chat privately.</p>
-          <p className="form-help">This fee pays for the introduction only. It is not the artisan&apos;s price, a deposit or payment for the work; you agree the job price with them directly.</p>
-          <p className="form-help"><strong>Demo mode:</strong> no money is taken. The button below simulates a successful payment.</p>
-          <button type="button" className="button button-primary" disabled={busy} onClick={() => act(() => simulateConnectionPayment(booking.id))}>{busy ? 'Simulating…' : 'Simulate payment'}</button>
-          <p className="form-help" style={{ marginTop: 8, marginBottom: 0 }}>You can choose not to continue. Nothing is charged automatically.</p>
-        </>)
-      : <p>{booking.status === 'archived' ? 'Past request kept for your records. No connection fee is due.'
-        : booking.status === 'declined' ? (providerMode ? 'You declined this request.' : 'The artisan declined. No connection fee is due; you can send a request to someone else.')
-        : booking.status === 'cancelled' ? 'This request was cancelled. No connection fee is due.'
-        : providerMode ? 'Say whether you are available. The customer’s phone number and exact address stay private until they pay the connection fee.'
-        : 'Sending a request is free. Your phone number and address stay private while you wait for the artisan to reply.'}</p>}
-    {error && <p role="alert" className="small-error">{error}</p>}
-  </section>
+    const head = <div className="reply-head"><span className="avatar" aria-hidden="true">{initials(artisanName)}</span><div><h3>{artisanName}</h3><p>{booking.serviceCategory} · {booking.provider?.area || booking.area}</p></div></div>
+    if (booking.status === 'available' && !booking.provider) return <section className="reply-card is-muted">{head}<p style={{ margin: 0 }}>This artisan&apos;s profile is no longer available. No connection fee is due.</p></section>
+    if (booking.status === 'available') return <section className="reply-card is-highlight" aria-label={`Reply from ${artisanName}`}>
+      {head}
+      <p className="reply-message">{artisanFirst} is available for your job.</p>
+      <button type="button" className="button button-primary button-block" disabled={busy} onClick={() => act(() => simulateConnectionPayment(booking.id))}>{busy ? 'Connecting…' : `Connect for ${price}`}</button>
+      <p className="reply-perks"><span>Get their number + chat</span><span>Money back if they ghost you</span></p>
+      <p className="pay-note"><Lock size={14} aria-hidden="true" /><span>Payments will be handled securely by Paystack. <strong>Demo mode:</strong> this simulates a successful payment and no money is taken. The fee is not {artisanFirst}&apos;s price; you agree that directly.</span></p>
+      {errorLine}
+    </section>
+    if (booking.status === 'declined') return <section className="reply-card is-muted" aria-label={`Reply from ${artisanName}`}>{head}<p style={{ margin: 0 }}>Declined. {artisanFirst} can&apos;t take this job. No fee is due.</p></section>
+    return <section className="connection-gate"><p>{booking.status === 'cancelled' ? 'You cancelled this request. No fee is due.'
+      : booking.status === 'archived' ? 'Past request kept for your records.'
+      : `Waiting for ${artisanFirst} to reply. Your number stays private.`}</p>{errorLine}</section>
+  }
 
+  // ---- Connected: chat ------------------------------------------------------
+  const otherName = contact?.name || (providerMode ? 'Customer' : artisanName)
+  const jobAgreed = ['accepted', 'in_progress', 'completed'].includes(booking.jobStatus)
   const paidDemo = booking.connection?.state === 'simulated_confirmed'
-  return <section className="connection-area">
-    <div className="connection-area-heading"><ShieldCheck size={20} aria-hidden="true" /><div><strong>Connected</strong><span>{paidDemo ? 'Connection fee paid (simulated). No real money was collected.' : 'Contact details are now shared.'}</span></div></div>
-    {contact && <div className="connection-contact"><h3>{providerMode ? 'Customer contact' : 'Artisan contact'}</h3><strong>{contact.name}</strong>{contact.phone && <a href={`tel:${contact.phone}`}>{contact.phone}</a>}{contact.email && <a href={`mailto:${contact.email}`}>{contact.email}</a>}{contact.address && <span>{contact.address}</span>}{!contact.phone && !contact.email && <span>No phone number or email added. Use the conversation below.</span>}</div>}
-    <div className="request-conversation"><h3><MessageSquare size={16} aria-hidden="true" />Conversation</h3><p className="form-help">Agree the job, the timing and the final price directly. Messages stay in this browser in this prototype.</p><ol className="conversation-log">{messages.map((message) => <li key={message.id} className={message.role === actor.role ? 'own-message' : ''}><span>{message.role === 'provider' ? 'Artisan' : 'Customer'}</span><p>{message.body}</p></li>)}</ol><form onSubmit={(event) => { event.preventDefault(); act(async () => { setMessages(await sendRequestMessage(booking.id, actor, text)); setText('') }) }}><label className="form-field"><span className="field-label">Message</span><textarea value={text} onChange={(event) => setText(event.target.value)} maxLength={2000} required placeholder="Can you come on Saturday morning? The gate is on Adeola Street." /></label><button className="button button-primary button-small" disabled={busy || !text.trim()}>{busy ? 'Saving…' : 'Save message locally'}</button></form></div>
-    {!providerMode && booking.status === 'connected' && fee.enabled && <details className="connection-support"><summary>Artisan not replying? Get support</summary><p className="form-help">Ask for a review of your connection fee. In this demo the request is saved in this browser only: it has not reached the team, and no refund is issued automatically.</p><form onSubmit={(event) => { event.preventDefault(); act(() => requestConnectionRefund(booking.id, reason)) }}><label className="form-field"><span className="field-label">What happened?</span><textarea value={reason} onChange={(event) => setReason(event.target.value)} minLength={10} maxLength={2000} required placeholder="I paid on Monday and the artisan has not replied." /></label><button className="button button-outline button-small" disabled={busy}>Save support request</button></form><p><Link className="text-link" to={`/contact?request=${encodeURIComponent(booking.id)}`}>Contact us</Link></p></details>}
-    {booking.status === 'refund_required' && <div className="notice">Support review requested. This demo saved it locally; no refund has been processed.{!providerMode && <> <Link to={`/contact?request=${encodeURIComponent(booking.id)}`}>Contact us</Link></>}</div>}
-    {booking.status === 'refunded' && <div className="notice">Connection fee refunded.</div>}{error && <p role="alert" className="small-error">{error}</p>}
+  return <section className="chat request-conversation" aria-label={`Chat with ${otherName}`}>
+    <div className="chat-head">
+      <span className="avatar" aria-hidden="true">{initials(otherName)}</span>
+      <div><strong>{otherName}</strong><span>{providerMode ? 'Customer' : booking.serviceCategory}</span></div>
+      {contact?.phone ? <a className="icon-button" href={`tel:${contact.phone}`} aria-label={`Call ${otherName}`}><Phone size={20} aria-hidden="true" /></a> : null}
+    </div>
+    <div className="connected-banner"><CircleCheck size={16} aria-hidden="true" />Connected
+      {contact?.phone ? <a href={`tel:${contact.phone}`}>{contact.phone}</a> : <span>No phone number added. Use the chat.</span>}
+      {contact?.email && <a href={`mailto:${contact.email}`}>{contact.email}</a>}
+      {providerMode && contact?.address && <span>{contact.address}</span>}
+      {paidDemo && <span>Fee paid (simulated)</span>}
+    </div>
+    <ol className="chat-log" aria-label="Messages">
+      {messages.length ? messages.map((message) => <li key={message.id} className={`bubble ${message.role === actor.role ? 'out' : 'in'}`}><span>{message.role === 'provider' ? 'Artisan' : 'Customer'}</span><p>{message.body}</p></li>)
+        : <li className="chat-empty">Say hello and agree the job, the time and the price.</li>}
+    </ol>
+    <div className="agree-bar">
+      {jobAgreed ? <span><strong>Job agreed.</strong> {booking.jobStatus === 'completed' ? 'Marked as done.' : 'Pay the artisan directly, as agreed.'}</span>
+        : providerMode ? <><span>Agreed on price and time?</span><button type="button" className="button button-primary button-small" disabled={busy} onClick={() => act(() => updateBookingStatus(booking.id, 'accepted', { providerId: booking.providerId }))}>Mark agreed</button></>
+        : <span>Agreed on price and time? {artisanFirst} marks the job agreed.</span>}
+    </div>
+    <form className="chat-input" onSubmit={(event) => { event.preventDefault(); act(async () => { setMessages(await sendRequestMessage(booking.id, actor, text)); setText('') }) }}>
+      <label className="sr-only" htmlFor={`message-${booking.id}`}>Message</label>
+      <textarea id={`message-${booking.id}`} value={text} onChange={(event) => setText(event.target.value)} maxLength={2000} required placeholder="Type a message" />
+      <button className="icon-button" disabled={busy || !text.trim()} aria-label="Send message"><Send size={18} aria-hidden="true" /><span className="sr-only">Send message</span></button>
+    </form>
+    <p className="chat-note">Prototype: messages are saved in this browser only.</p>
+    {errorLine}
+    {!providerMode && booking.status === 'connected' && fee.enabled && <details className="connection-support" style={{ margin: '0 14px 14px' }}><summary>Artisan not replying? Get support</summary><p className="form-help">Ask for a review of your connection fee. In this demo the request stays in this browser: it has not reached the team, and no refund is issued automatically.</p><form onSubmit={(event) => { event.preventDefault(); act(() => requestConnectionRefund(booking.id, reason)) }}><label className="form-field"><span className="field-label">What happened?</span><textarea value={reason} onChange={(event) => setReason(event.target.value)} minLength={10} maxLength={2000} required placeholder="I connected on Monday and the artisan has not replied." /></label><button className="button button-outline button-small" disabled={busy}>Save support request</button></form><Link className="text-link" to={`/contact?request=${encodeURIComponent(booking.id)}`}>Contact us</Link></details>}
+    {booking.status === 'refund_required' && <div className="notice" style={{ margin: '0 14px 14px' }}>Support review requested. This demo saved it locally; no refund has been processed.</div>}
+    {booking.status === 'refunded' && <div className="notice" style={{ margin: '0 14px 14px' }}>Connection fee refunded.</div>}
   </section>
 }

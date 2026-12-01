@@ -1,101 +1,103 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { BadgeCheck, HandCoins, MapPin, Search, Star } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
 import ProviderCard from '../components/ProviderCard.jsx'
-import { brand } from '../config/brand.js'
 import { enabledCategories } from '../data/serviceConfig.js'
+import { saveLocation } from '../data/locations.js'
 import { getConnectionFee, getProviders } from '../services/api.js'
 import { formatMoney } from '../utils/format.js'
+import { serviceBlurb, serviceIcon } from '../utils/serviceMeta.js'
 
-const serviceBlurbs = {
-  Electrician: 'Tripping breakers, dead sockets, new fittings, changeovers',
-  Plumber: 'Leaks, blocked drains, taps, toilets, water pumps',
-  'AC technician': 'Servicing, gas refills, units blowing warm air',
-  Cleaner: 'Deep cleans, move-ins, after renovation, weekly cleaning',
-  Painter: 'Rooms, exteriors, fences, patching and touch-ups',
+// Best-rated artisan from each of three different services, so the section shows variety.
+function topPicks(providers) {
+  const seen = new Set()
+  return providers.filter((provider) => !seen.has(provider.category) && seen.add(provider.category)).slice(0, 3)
 }
 
 export default function HomePage() {
+  const navigate = useNavigate()
+  const [service, setService] = useState('')
+  const [area, setArea] = useState('')
   const [providers, setProviders] = useState(null)
   const [error, setError] = useState('')
-  useEffect(() => { let live = true; getProviders().then((items) => { if (live) setProviders(items) }).catch(() => { if (live) setError('Artisans could not load. Open the artisans page to try again.') }); return () => { live = false } }, [])
-  const areas = [...new Set((providers || []).flatMap((provider) => provider.serviceAreas || [provider.area]))].sort()
   const fee = formatMoney(getConnectionFee().amount)
+  useEffect(() => { let live = true; getProviders({ sort: 'rating' }).then((items) => { if (live) setProviders(items) }).catch(() => { if (live) setError('Artisans could not load. Try again in a moment.') }); return () => { live = false } }, [])
 
-  const steps = [
-    ['Send a free request', 'Pick an artisan near you and describe the job. Your phone number and address stay private.'],
-    ['The artisan replies', 'They say they are available, or decline. Replying is free for them too.'],
-    [`Connect for ${fee}`, 'If you want to continue, pay the Service Hub connection fee to see each other’s phone number and chat privately.'],
-    ['Agree the job directly', 'Settle the price, timing and materials with the artisan. The connection fee is not part of their price.'],
-    ['Get help if they go quiet', 'If an artisan stops replying after you have connected, ask us to review your fee from the request page.'],
-  ]
-  const promises = [
-    ['Requests are free.', 'You only pay if an artisan is available and you choose to connect.'],
-    ['Your number stays private until you connect.', 'Artisans see your area and the job details, not your phone number or address.'],
-    ['You agree the price with the artisan.', 'Service Hub does not add anything to their quote.'],
-    ['Support if an artisan goes quiet.', 'Ask for a review of your connection fee from the request page.'],
-  ]
+  function search(event) {
+    event.preventDefault()
+    const params = new URLSearchParams()
+    if (service) params.set('category', service)
+    if (area.trim()) { params.set('state', 'Lagos'); params.set('area', area.trim()); saveLocation({ state: 'Lagos', area: area.trim() }) }
+    navigate(`/providers${params.size ? `?${params}` : ''}`)
+  }
 
   return <main>
-    <section className="hero band-inner">
-      <div className="hero-grid">
+    <section className="hero">
+      <div className="hero-inner">
         <div>
-          <h1>Find a trusted artisan in Lagos</h1>
-          <p className="lede">Electricians, plumbers, AC technicians, cleaners and painters near you. Send a free request, see who is available, then connect for {fee} to talk directly.</p>
-          <div className="hero-actions">
-            <Link className="button button-primary" to="/providers">Find an artisan</Link>
-            <a className="text-link" href="#how-it-works">How it works</a>
+          <span className="hero-badge"><MapPin size={14} aria-hidden="true" />Now in Yaba, Surulere and Ikeja</span>
+          <h1>Trusted artisans, right near you.</h1>
+          <p className="hero-lede">Electricians, plumbers, AC, cleaning and painting. Every artisan ID-checked. Asking is free.</p>
+          <form className="search-box" onSubmit={search} role="search" aria-label="Find an artisan">
+            <label className="form-field"><span className="field-label">Service</span><select value={service} onChange={(event) => setService(event.target.value)}><option value="">Any service</option>{enabledCategories.map((item) => <option key={item}>{item}</option>)}</select></label>
+            <label className="form-field"><span className="field-label">Area</span><input value={area} onChange={(event) => setArea(event.target.value)} placeholder="Yaba, Surulere, Ikeja…" /></label>
+            <button className="button button-primary" type="submit"><Search size={18} aria-hidden="true" />Search</button>
+          </form>
+        </div>
+        <div className="phone-mockup" role="img" aria-label="Example: a plumbing request with three artisan replies, one picked">
+          <div className="phone-screen" aria-hidden="true">
+            <div className="mock-card"><span className="mock-label">Your request</span><strong>Leaking kitchen tap</strong>Surulere · Today</div>
+            <span className="mock-label">3 replies</span>
+            <div className="mock-card is-picked"><div className="mock-row"><span className="avatar">SA</span><div><strong>Segun A.</strong>Free today · From ₦7,000</div></div></div>
+            <div className="mock-card"><div className="mock-row"><span className="avatar">MA</span><div><strong>Musa A.</strong>Free tomorrow · From ₦9,000</div></div></div>
+            <div className="mock-card"><div className="mock-row"><span className="avatar">CO</span><div><strong>Chinedu O.</strong>Free Thu · From ₦8,000</div></div></div>
           </div>
-          <p className="hero-note">Requests are free. You only pay the connection fee if you choose to continue.</p>
         </div>
-        <nav className="hero-meter" aria-label="Services">
-          <h2 style={{ fontSize: 'var(--text-xl)' }}>What do you need?</h2>
-          <dl className="checks">
-            {enabledCategories.map((category) => <div className="check-item" key={category}><dt><Link to={`/providers?category=${encodeURIComponent(category)}`}>{category}</Link></dt><dd>{serviceBlurbs[category]}</dd></div>)}
-          </dl>
-        </nav>
       </div>
     </section>
 
-    <section className="band band-zinc" id="how-it-works" aria-labelledby="steps-title">
-      <div className="band-inner split">
-        <div>
-          <h2 id="steps-title">How {brand.name} works</h2>
-          <p className="muted">Request first. Connect only when you are both ready.</p>
-          <div className="notice" style={{ marginTop: 24 }}><span><strong>About the {fee} connection fee.</strong> It pays for the introduction: both phone numbers and a private chat. It is not the artisan&apos;s price, a deposit or payment for the work. In this prototype, payment is simulated and no money is taken.</span></div>
+    <section className="section" aria-labelledby="services-title">
+      <div className="section-inner">
+        <h2 id="services-title">What do you need?</h2>
+        <div className="service-tiles">
+          {enabledCategories.map((category) => { const Icon = serviceIcon(category); return <Link className="service-tile" key={category} to={`/providers?category=${encodeURIComponent(category)}`}><span className="icon-box"><Icon size={22} aria-hidden="true" /></span><strong>{category}</strong><span>{serviceBlurb(category)}</span></Link> })}
         </div>
-        <ol className="steps">
-          {steps.map(([title, text]) => <li key={title}><div><h3>{title}</h3><p>{text}</p></div></li>)}
+      </div>
+    </section>
+
+    <section className="section section-soft" id="how-it-works" aria-labelledby="how-title">
+      <div className="section-inner">
+        <h2 id="how-title">How it works</h2>
+        <ol className="steps-3">
+          <li className="step-card"><span className="step-num">1</span><h3>Post your job</h3><p>Pick a service and tell an artisan what you need. Free.</p></li>
+          <li className="step-card"><span className="step-num">2</span><h3>Artisans reply</h3><p>They say if they are free. Your number stays private.</p></li>
+          <li className="step-card"><span className="step-num">3</span><h3>Pick and connect, {fee}</h3><p>Get their number and chat. Agree the price directly.</p></li>
         </ol>
+        <p className="fee-note">The {fee} connection fee is not the artisan&apos;s price. In this prototype, payment is simulated.</p>
       </div>
     </section>
 
-    <section className="band" aria-labelledby="trust-title">
-      <div className="band-inner split">
-        <div>
-          <h2 id="trust-title">How we keep it fair</h2>
-          <p className="muted">Clear rules for customers and artisans, before anyone pays anything.</p>
-        </div>
-        <ul className="promise-list">
-          {promises.map(([title, text]) => <li key={title}><strong>{title}</strong><span className="muted">{text}</span></li>)}
-        </ul>
-      </div>
-    </section>
-
-    <section className="band band-zinc" aria-labelledby="artisans-title">
-      <div className="band-inner">
+    <section className="section" aria-labelledby="top-title">
+      <div className="section-inner">
         <div className="section-head">
-          <div><h2 id="artisans-title">Artisans in Lagos</h2><p className="muted" style={{ margin: 0 }}>These are demo listings for this prototype, not real people.</p></div>
-          <Link className="text-link" to="/providers">See all artisans</Link>
+          <div><h2 id="top-title">Top rated near you</h2><p className="muted" style={{ margin: 0 }}>Demo listings for this prototype.</p></div>
+          <Link className="text-link" to="/providers">See all</Link>
         </div>
-        {error ? <p className="small-error">{error}</p> : providers === null ? <div className="loading-state" role="status">Loading artisans…</div> : <ul className="tech-list">{providers.slice(0, 5).map((provider) => <ProviderCard key={provider.id} provider={provider} />)}</ul>}
-        {areas.length > 0 && <div style={{ marginTop: 24 }}><h3>Areas covered</h3><ul className="areas">{areas.map((area) => <li key={area}>{area}</li>)}</ul></div>}
+        {error ? <p className="small-error">{error}</p> : providers === null ? <div className="loading-state" role="status">Loading artisans…</div> : <ul className="provider-grid">{topPicks(providers).map((provider) => <ProviderCard key={provider.id} provider={provider} />)}</ul>}
+        <div className="trust-strip" style={{ marginTop: 32 }}>
+          <div className="trust-item"><span className="icon-box"><BadgeCheck size={22} aria-hidden="true" /></span><div><strong>ID and guarantor checked</strong><span>Before anyone is listed</span></div></div>
+          <div className="trust-item"><span className="icon-box"><Star size={22} aria-hidden="true" /></span><div><strong>Real reviews only</strong><span>From finished jobs</span></div></div>
+          <div className="trust-item"><span className="icon-box"><HandCoins size={22} aria-hidden="true" /></span><div><strong>Money back if they ghost you</strong><span>On the connection fee</span></div></div>
+        </div>
       </div>
     </section>
 
-    <section className="band" aria-labelledby="join-title">
-      <div className="band-inner join-callout">
-        <div><h2 id="join-title">Are you an artisan in Lagos?</h2><p className="muted" style={{ margin: 0 }}>Receive detailed job requests from customers near you. Joining and replying are free.</p></div>
-        <Link className="button button-dark" to="/join-provider">Join as an artisan</Link>
+    <section className="section" style={{ paddingTop: 0 }} aria-labelledby="join-title">
+      <div className="section-inner">
+        <div className="join-banner">
+          <div><h2 id="join-title">Are you an artisan?</h2><p>Get job requests near you. Joining and replying are free.</p></div>
+          <Link className="button button-light" to="/join-provider">Join as an artisan</Link>
+        </div>
       </div>
     </section>
   </main>
