@@ -14,9 +14,13 @@
 # Security note: this is for development only. There is no username/password,
 # and the port is bound to 127.0.0.1 so only this computer can connect.
 
+# A fixed project name, so this never clashes with other projects that also
+# live in a folder called "backend" (Compose would otherwise name both "backend").
+name: servicehub
+
 services:
   mongo:
-    image: mongo:8.0
+    image: mongo:8
     container_name: servicehub-mongo
     command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
     ports:

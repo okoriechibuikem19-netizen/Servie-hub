@@ -27,6 +27,7 @@ import org.springframework.security.core.context.SecurityContextHolderStrategy;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -48,17 +49,19 @@ public class AuthController {
 	private final SecurityContextRepository securityContextRepository;
 	private final LoginRateLimiter rateLimiter;
 	private final UserRepository users;
+	private final CsrfTokenRepository csrfTokenRepository;
 	private final SecurityContextHolderStrategy contextHolder = SecurityContextHolder.getContextHolderStrategy();
 
 	public AuthController(RegistrationService registrationService, AuthenticationManager authenticationManager,
 			SessionAuthenticationStrategy sessionAuthenticationStrategy, SecurityContextRepository securityContextRepository,
-			LoginRateLimiter rateLimiter, UserRepository users) {
+			LoginRateLimiter rateLimiter, UserRepository users, CsrfTokenRepository csrfTokenRepository) {
 		this.registrationService = registrationService;
 		this.authenticationManager = authenticationManager;
 		this.sessionAuthenticationStrategy = sessionAuthenticationStrategy;
 		this.securityContextRepository = securityContextRepository;
 		this.rateLimiter = rateLimiter;
 		this.users = users;
+		this.csrfTokenRepository = csrfTokenRepository;
 	}
 
 	/**
@@ -102,8 +105,13 @@ public class AuthController {
 		}
 		rateLimiter.recordSuccess(body.email());
 
-		// 3. New session id + new CSRF token, so any id set before login is useless (session fixation).
+		// 3. Throw away any pre-login session (session fixation) and issue a new CSRF token,
+		//    so nothing an attacker planted before login is still valid afterwards.
 		sessionAuthenticationStrategy.onAuthentication(authentication, request, response);
+		CsrfToken freshToken = csrfTokenRepository.generateToken(request);
+		csrfTokenRepository.saveToken(freshToken, request, response);
+		request.setAttribute(CsrfToken.class.getName(), freshToken);
+		request.setAttribute(freshToken.getParameterName(), freshToken);
 
 		// 4. Store the logged-in user in the session (saved to MongoDB by Spring Session).
 		SecurityContext context = contextHolder.createEmptyContext();

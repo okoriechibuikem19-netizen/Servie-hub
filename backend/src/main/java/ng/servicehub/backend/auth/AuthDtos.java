@@ -27,11 +27,19 @@ public final class AuthDtos {
 			@NotBlank(message = "Enter your email address.") @Email(message = "Enter a valid email address.") @Size(max = 254, message = "Use at most 254 characters.") String email,
 			@NotBlank(message = "Enter a password.") @Size(min = 8, max = 72, message = "Use 8 to 72 characters.")
 			@Pattern(regexp = "^(?=.*\\p{L})(?=.*\\d).*$", message = "Include at least one letter and one number.") String password) {
+		/** Trim before validation runs; passwords are left exactly as typed. */
+		public RegisterRequest {
+			fullName = fullName == null ? null : fullName.trim();
+			email = email == null ? null : email.trim();
+		}
 	}
 
 	public record LoginRequest(
 			@NotBlank(message = "Enter your email address.") @Size(max = 254) String email,
 			@NotBlank(message = "Enter your password.") @Size(max = 200) String password) {
+		public LoginRequest {
+			email = email == null ? null : email.trim();
+		}
 	}
 
 	/** What the frontend may see about an account. Never includes the password hash. */

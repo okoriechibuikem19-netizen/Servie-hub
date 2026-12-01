@@ -1,7 +1,5 @@
 package ng.servicehub.backend.config;
 
-import java.util.List;
-
 import ng.servicehub.backend.security.AppSecurityProperties;
 import ng.servicehub.backend.security.AppUserDetailsService;
 import ng.servicehub.backend.security.JsonSecurityErrorHandlers;
@@ -18,13 +16,11 @@ import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
-import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
-import org.springframework.security.web.authentication.session.CompositeSessionAuthenticationStrategy;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
+import org.springframework.security.web.authentication.session.SessionFixationProtectionStrategy;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
-import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
@@ -69,14 +65,17 @@ public class SecurityConfig {
 	}
 
 	/**
-	 * Runs at login: gives the session a brand-new id (session fixation
-	 * protection) and replaces the CSRF token.
+	 * Runs at login (session fixation protection): if a session already
+	 * exists, it is deleted from MongoDB and a brand-new one is created.
+	 * Only renaming the id (changeSessionId) was not enough: the tests showed
+	 * the old id could still be used with this session store.
+	 * Nothing from the pre-login session is carried over.
 	 */
 	@Bean
-	SessionAuthenticationStrategy sessionAuthenticationStrategy(CsrfTokenRepository csrfTokenRepository) {
-		return new CompositeSessionAuthenticationStrategy(List.of(
-				new ChangeSessionIdAuthenticationStrategy(),
-				new CsrfAuthenticationStrategy(csrfTokenRepository)));
+	SessionAuthenticationStrategy sessionAuthenticationStrategy() {
+		SessionFixationProtectionStrategy strategy = new SessionFixationProtectionStrategy();
+		strategy.setMigrateSessionAttributes(false);
+		return strategy;
 	}
 
 	/**
@@ -106,7 +105,7 @@ public class SecurityConfig {
 				// Plain handler: the header must equal the cookie value, which is what the frontend sends.
 				.csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
 			.securityContext(context -> context.securityContextRepository(securityContextRepository))
-			.sessionManagement(session -> session.sessionFixation(fixation -> fixation.changeSessionId()))
+			.sessionManagement(session -> session.sessionFixation(fixation -> fixation.newSession()))
 			// An API never redirects to a saved page after login, so don't store requests in the session.
 			.requestCache(cache -> cache.disable())
 			.formLogin(form -> form.disable())

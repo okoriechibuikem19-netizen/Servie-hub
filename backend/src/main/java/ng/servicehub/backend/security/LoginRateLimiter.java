@@ -59,6 +59,12 @@ public class LoginRateLimiter {
 		failuresByEmail.remove(Emails.normalize(email));
 	}
 
+	/** Forgets all counters. Used by tests so one test's attempts cannot block another's. */
+	public void clear() {
+		failuresByEmail.clear();
+		attemptsByIp.clear();
+	}
+
 	private void record(Map<String, Deque<Instant>> counters, String key) {
 		Instant now = clock.instant();
 		counters.compute(key, (k, times) -> {

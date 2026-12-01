@@ -43,6 +43,7 @@ public class ApiClient {
 	private final JsonMapper json;
 	private final Map<String, String> cookies = new LinkedHashMap<>();
 	private boolean sendCsrfHeader = true;
+	private String csrfHeaderOverride;
 
 	public ApiClient(int port, JsonMapper json) {
 		this.baseUrl = "http://localhost:" + port;
@@ -58,6 +59,12 @@ public class ApiClient {
 		return this;
 	}
 
+	/** Sends this value in X-XSRF-TOKEN instead of the cookie's (an attacker cannot read the cookie). */
+	public ApiClient withForgedCsrfHeader(String value) {
+		this.csrfHeaderOverride = value;
+		return this;
+	}
+
 	public Result get(String path) {
 		return send(HttpRequest.newBuilder(URI.create(baseUrl + path)).GET(), path);
 	}
@@ -67,7 +74,10 @@ public class ApiClient {
 		HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(baseUrl + path))
 				.header("Content-Type", "application/json")
 				.POST(HttpRequest.BodyPublishers.ofString(payload));
-		if (sendCsrfHeader && cookies.containsKey("XSRF-TOKEN")) {
+		if (csrfHeaderOverride != null) {
+			builder.header("X-XSRF-TOKEN", csrfHeaderOverride);
+		}
+		else if (sendCsrfHeader && cookies.containsKey("XSRF-TOKEN")) {
 			builder.header("X-XSRF-TOKEN", cookies.get("XSRF-TOKEN"));
 		}
 		return send(builder, path);

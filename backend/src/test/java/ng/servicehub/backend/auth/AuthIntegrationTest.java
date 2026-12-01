@@ -41,8 +41,12 @@ class AuthIntegrationTest {
 	@Autowired
 	MongoTransactionManager transactionManager;
 
+	@Autowired
+	ng.servicehub.backend.security.LoginRateLimiter rateLimiter;
+
 	@BeforeEach
 	void cleanDatabase() {
+		rateLimiter.clear();
 		mongo.remove(new org.springframework.data.mongodb.core.query.Query(), "users");
 		mongo.remove(new org.springframework.data.mongodb.core.query.Query(), "sessions");
 	}
@@ -89,8 +93,9 @@ class AuthIntegrationTest {
 
 	@Test
 	void postWithWrongCsrfTokenIsRejected() {
-		ApiClient client = browser();
-		client.cookies().put("XSRF-TOKEN", "forged-token");
+		// Double-submit check: the header must equal the cookie. A cross-site attacker
+		// cannot read the cookie, so they can only guess the header value.
+		ApiClient client = browser().withForgedCsrfHeader("forged-token");
 		assertThat(client.login("ada@example.com", PASSWORD).json()).containsEntry("code", "CSRF_INVALID");
 	}
 
