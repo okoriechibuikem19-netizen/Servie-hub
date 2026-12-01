@@ -16,6 +16,40 @@ Service Hub by Origin Labs is an existing React/Vite marketplace prototype for l
 
 `tests/browser-flow.mjs` exercises the actual customer/provider UI. It requires Vite on port 5173 and a dedicated Chrome session with remote debugging on port 9224. Use an isolated browser profile because the test clears that profile's localStorage. Screenshots are written under `artifacts/`.
 
+## Real backend auth (VITE_USE_MOCK=false)
+
+Register, login, refresh and logout can use the Spring Boot backend instead of browser storage. Everything else (requests, payments, chat) is still mock data, kept per backend user ID.
+
+| Mode | How | Accounts |
+|---|---|---|
+| Mock (default) | `npm run dev` | localStorage in this browser; no backend needed |
+| Real | `VITE_USE_MOCK=false` | Spring Boot sessions in MongoDB, through the Vite `/api` proxy |
+
+Run it on Windows (PowerShell), each in its own terminal:
+
+```powershell
+cd backend; docker compose up -d
+```
+```powershell
+cd backend; .mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
+```
+```powershell
+$env:VITE_USE_MOCK="false"; npm run dev -- --host 127.0.0.1
+```
+
+Open http://127.0.0.1:5173 and always use `127.0.0.1`, not `localhost`: cookies belong to one hostname. If port 8080 is already used by another app, start the backend with `$env:PORT="8090"` and Vite with `$env:API_TARGET="http://127.0.0.1:8090"`.
+
+### Check it in the browser (DevTools → Network, filter `api`)
+
+1. **Load the home page.** `GET /api/v1/me` answers **401**. That's normal: you're signed out.
+2. **Register.** `GET /api/v1/auth/csrf` (200) runs first, then `POST /api/v1/auth/register` (201). Click the POST and check **Headers → Request Headers**: `X-XSRF-TOKEN` is present. **Payload** shows your details; the **Response** has no password.
+3. **Log in.** `POST /api/v1/auth/login` (200). Its **Response Headers** contain `Set-Cookie: SESSION=…; HttpOnly; SameSite=Lax` and a new `XSRF-TOKEN`.
+4. **Application → Cookies → http://127.0.0.1:5173.** `SESSION` has HttpOnly ticked, so JavaScript can't read it. **Local Storage** has no session or password.
+5. **Refresh on My requests.** `GET /api/v1/me` answers 200 and you stay on the page as "Hi, …".
+6. **Log out.** `POST /api/v1/auth/logout` answers **204**, and the `SESSION` cookie disappears. Opening My requests now redirects to Log in.
+
+Automated version of these checks (needs Chrome started with `--remote-debugging-port=9224`): `node tests/real-auth-flow.mjs`.
+
 ## Customer-paid introductions
 
 Customers send a detailed request for free. Providers join, receive requests and select **Available to discuss** or **Decline** for free. Availability is not job acceptance or appointment confirmation. Declined/cancelled requests have no payment action. After availability, the customer chooses whether to continue for the clearly disclosed Service Hub connection fee.

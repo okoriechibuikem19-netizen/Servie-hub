@@ -18,7 +18,16 @@ export default function SiteLayout() {
   const [accountOpen, setAccountOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [resetting, setResetting] = useState(false)
-  function signOut() { logout(); window.location.replace('/') }
+  const [logoutError, setLogoutError] = useState('')
+  const [loggingOut, setLoggingOut] = useState(false)
+  // Waits for the server to end the session. If that fails, the user stays
+  // logged in and sees why, rather than a false "logged out".
+  async function signOut() {
+    setLoggingOut(true); setLogoutError('')
+    try { await logout(); window.location.replace('/') }
+    catch (problem) { setLogoutError(problem.message || 'Logout failed. Try again.') }
+    finally { setLoggingOut(false) }
+  }
   useEffect(() => { const frame = requestAnimationFrame(() => { if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth' }); else window.scrollTo(0, 0) }); return () => cancelAnimationFrame(frame) }, [location.pathname, location.hash])
   async function reset() {
     if (!window.confirm('Remove locally created artisan profiles and saved work photos? Simulated connections and messages will be cleared. Existing requests will remain.')) return
@@ -43,7 +52,8 @@ export default function SiteLayout() {
               <Link to="/bookings">My requests</Link>
               <Link to="/provider">{user.intent === 'provider' ? 'Artisan workspace' : 'Offer your services'}</Link>
               <Link to="/demo-provider">Demo artisan workspace</Link>
-              <button type="button" onClick={signOut}>Log out</button>
+              <button type="button" onClick={signOut} disabled={loggingOut}>{loggingOut ? 'Logging out…' : 'Log out'}</button>
+              {logoutError && <p role="alert" className="small-error" style={{ padding: '0 12px' }}>{logoutError}</p>}
             </div>}
           </div> : <NavLink to="/login">Log in</NavLink>}
         </nav>

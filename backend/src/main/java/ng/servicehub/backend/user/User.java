@@ -27,6 +27,8 @@ public class User {
 	private String passwordHash;
 	private Set<Role> roles = EnumSet.noneOf(Role.class);
 	private boolean enabled = true;
+	/** "customer" or "provider": onboarding preference chosen at sign-up. Never a permission. */
+	private String intent = "customer";
 	@CreatedDate
 	private Instant createdAt;
 	@LastModifiedDate
@@ -35,6 +37,11 @@ public class User {
 	private Long version;
 
 	protected User() {
+	}
+
+	public User(String email, String fullName, String passwordHash, Set<Role> roles, String intent) {
+		this(email, fullName, passwordHash, roles);
+		this.intent = intent;
 	}
 
 	public User(String email, String fullName, String passwordHash, Set<Role> roles) {
@@ -62,6 +69,10 @@ public class User {
 
 	public Set<Role> getRoles() {
 		return Set.copyOf(roles);
+	}
+
+	public String getIntent() {
+		return intent == null ? "customer" : intent;
 	}
 
 	public boolean isEnabled() {

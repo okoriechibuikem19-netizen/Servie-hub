@@ -19,7 +19,7 @@ cd "C:\Users\USER\Desktop\MyProjects\Chisom service hub\Service-hub\backend"
    docker compose up -d
    docker compose ps
    ```
-2. Run the API with the `local` profile. The profile allows cookies over plain http://localhost.
+2. Run the API with the `local` profile. MongoDB listens on **27018** (not 27017), so it never clashes with a MongoDB already installed on your computer. If port 8080 is taken, set `$env:PORT="8090"` first. The profile allows cookies over plain http://localhost.
    ```powershell
    .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
    ```
@@ -47,7 +47,7 @@ The database was renamed from `solar` to `servicehub`, and the container from `s
 ```powershell
 docker rm -f solar-mongo
 docker compose up -d
-docker compose exec mongo mongosh --quiet --eval "db.getSiblingDB('solar').dropDatabase()"
+docker compose exec mongo mongosh --port 27018 --quiet --eval "db.getSiblingDB('solar').dropDatabase()"
 ```
 
 The first command fails harmlessly with "No such container" if the old container never existed.
@@ -64,7 +64,9 @@ All routes are under `/api/v1`. Every `POST` needs the CSRF token: send the valu
 | GET | `/me` | logged in | `200` with the user, or `401` |
 | POST | `/auth/logout` | anyone | `204`; the session is deleted from MongoDB |
 
-User JSON: `{ "id", "fullName", "email", "roles": ["CUSTOMER"] }`
+Register body: `{ "fullName", "email", "password", "intent" }`, where `intent` is `customer` (default) or `provider`. It only decides where the app sends the user after their first login; it never grants a role.
+
+User JSON: `{ "id", "fullName", "email", "intent", "roles": ["CUSTOMER"] }`
 
 Frontend flow: `GET /auth/csrf` on start → `POST /auth/login` → `GET /auth/csrf` again (login and logout both replace the token).
 

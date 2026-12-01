@@ -29,7 +29,7 @@ const payload = (providerId) => ({ providerId, service: 'Fault finding visit', s
 
 test('registration validation, case-insensitive duplicates, generic login errors and session persistence', async () => {
   await assert.rejects(auth.register({ fullName: '', email: 'bad' }), /full name/)
-  await assert.rejects(auth.register({ fullName: 'Test User', email: 'test@example.com', password: 'short', confirmation: 'short', intent: 'customer' }), /8–128/)
+  await assert.rejects(auth.register({ fullName: 'Test User', email: 'test@example.com', password: 'short', confirmation: 'short', intent: 'customer' }), /8–72/)
   await assert.rejects(auth.register({ fullName: 'Test User', email: 'test@example.com', password, confirmation: 'different', intent: 'customer' }), /match/)
   const values = { fullName: 'Maxwell Obi', email: 'Maxwell@Example.com', password, confirmation: password, intent: 'customer' }
   const user = await auth.register(values)

@@ -127,6 +127,21 @@ class AuthIntegrationTest {
 	}
 
 	@Test
+	void registerStoresIntentAsPreferenceOnly() {
+		ApiClient client = browser();
+		ApiClient.Result provider = client.post("/api/v1/auth/register", Map.of(
+				"fullName", "Segun Adeyemi", "email", "segun@example.com", "password", PASSWORD, "intent", "provider"));
+		ApiClient.Result customer = client.register("Ada Okafor", "ada@example.com", PASSWORD);
+		ApiClient.Result invalid = client.post("/api/v1/auth/register", Map.of(
+				"fullName", "Odd Value", "email", "odd@example.com", "password", PASSWORD, "intent", "admin"));
+
+		assertThat(provider.json()).containsEntry("intent", "provider").containsEntry("roles", List.of("CUSTOMER"));
+		assertThat(customer.json()).containsEntry("intent", "customer");
+		assertThat(invalid.status()).isEqualTo(400);
+		assertThat(client.login("segun@example.com", PASSWORD).json()).containsEntry("intent", "provider");
+	}
+
+	@Test
 	void registerRejectsDuplicateEmailIgnoringCase() {
 		browser().register("Ada Okafor", "ada@example.com", PASSWORD);
 		ApiClient.Result result = browser().register("Another Ada", " ADA@example.com ", PASSWORD);

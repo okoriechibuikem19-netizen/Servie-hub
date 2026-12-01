@@ -30,7 +30,7 @@ public class RegistrationService {
 			throw ApiException.field("password", "Use a shorter password (at most 72 bytes).");
 		}
 		String email = Emails.normalize(request.email());
-		User user = new User(email, request.fullName().trim(), passwordEncoder.encode(request.password()), Set.of(Role.CUSTOMER));
+		User user = new User(email, request.fullName().trim(), passwordEncoder.encode(request.password()), Set.of(Role.CUSTOMER), request.intent());
 		try {
 			// No "check then insert": the unique index decides, which is safe even
 			// if the same email registers twice at the same instant.
