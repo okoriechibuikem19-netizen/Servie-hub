@@ -1,6 +1,6 @@
 # [BRAND NAME] design plan
 
-Status: draft for approval. No code has been written from this yet.
+Status: SUPERSEDED. This plan was for the solar check-up version (git tag `solar-version`). The marketplace will get a new green-and-white plan (Plus Jakarta Sans) in Phase 2. The current stylesheet still follows this plan until then.
 
 ## Who it is for and what it must do
 

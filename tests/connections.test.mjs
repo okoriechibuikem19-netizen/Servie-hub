@@ -26,8 +26,6 @@ async function tutor(email = 'tutor@example.com') {
   return { owner, profile }
 }
 const payload = (providerId) => ({ providerId, service: 'Fault finding visit', serviceCategory: ELECTRICIAN, customerName: 'Maxwell Obi', phone: '08012345678', email: 'maxwell@example.com', address: '17 Private Street', state: 'Lagos', area: 'Yaba', description: 'Sockets for Maxwell Obi. Email maxwell@example.com.', answers: { attention: 'Kitchen sockets stopped working', urgent: 'No', date: '2026-12-10' } })
-// Seeded demo providers are still solar technicians until the demo data is replaced.
-const seedPayload = (providerId) => ({ ...payload(providerId), service: 'Solar health check', serviceCategory: SOLAR, answers: { issue: 'Batteries drain by midnight', systemType: 'Panels, inverter and batteries', safetyConcern: 'No', date: '2026-12-10' } })
 
 test('registration validation, case-insensitive duplicates, generic login errors and session persistence', async () => {
   await assert.rejects(auth.register({ fullName: '', email: 'bad' }), /full name/)
@@ -148,7 +146,7 @@ test('contact form remains honest and reset retains account identity and booking
   await assert.rejects(api.submitContactMessage({}), /valid email/)
   assert.deepEqual(await api.submitContactMessage({ name: 'Visitor', email: 'visitor@example.com', message: 'Please explain how this works.' }), { savedLocally: true, delivered: false })
   await account('maxwell@example.com')
-  const item = await api.createBooking(seedPayload('p-emeka'))
+  const item = await api.createBooking(payload('p-emeka'))
   const accountId = auth.getCurrentUser().id
   await api.resetDemoData()
   assert.equal(auth.getCurrentUser().id, accountId)
@@ -157,7 +155,7 @@ test('contact form remains honest and reset retains account identity and booking
 
 test('seeded provider demo supports owned requests and communication without exposing other accounts', async () => {
   const first = await account('maxwell@example.com')
-  const item = await api.createBooking(seedPayload('p-emeka'))
+  const item = await api.createBooking(payload('p-emeka'))
   await assert.rejects(api.getProviderRequests('p-emeka'), /another account/)
   api.selectDemoProvider('p-emeka')
   assert.ok((await api.getProviderRequests('p-emeka')).some((record) => record.id === item.id))

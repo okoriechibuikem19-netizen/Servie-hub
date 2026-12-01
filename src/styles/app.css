@@ -6,8 +6,8 @@
    1. Font            6. Header and footer     11. Technicians
    2. Tokens          7. Buttons and links     12. Booking: form, status, list
    3. Base            8. Forms                 13. Auth and contact
-   4. Type            9. Notices and states    14. Technician onboarding and workspace
-   5. Layout         10. Battery meter, home   15. Motion
+   4. Type            9. Notices and states    14. Artisan onboarding and workspace
+   5. Layout         10. Home                  15. Motion
    ========================================================================== */
 
 /* 1. Font ----------------------------------------------------------------
@@ -256,16 +256,6 @@ legend { padding: 0; margin-bottom: var(--space-2); font-weight: 700; }
 .demo-badge { display: inline-block; margin-left: var(--space-2); padding: 1px 7px; border: 1.5px dashed var(--night); border-radius: var(--radius-sm); font-size: 12px; font-weight: 600; font-stretch: 100%; letter-spacing: 0; vertical-align: middle; white-space: nowrap; }
 
 /* 10. Battery meter and home ---------------------------------------------- */
-.night-meter { display: grid; gap: var(--space-2); }
-.meter-row { display: grid; grid-template-columns: 4.2em minmax(0, 1fr) 3.2em; align-items: center; gap: var(--space-3); }
-.meter-time { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--grey); }
-.meter-segments { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; max-width: 320px; }
-.meter-seg { height: 26px; background: var(--zinc); border-radius: 2px; }
-.meter-seg.is-on { background: var(--sun); }
-.meter-seg.drains { animation: drain .2s steps(1) var(--delay, 0ms) both; }
-.meter-value { font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
-.meter-value.is-off { color: var(--red); }
-@keyframes drain { from { background: var(--sun); } to { background: var(--zinc); } }
 
 .hero { padding-top: var(--space-6); padding-bottom: var(--space-7); }
 .hero-grid { display: grid; gap: var(--space-6); }
@@ -336,7 +326,7 @@ legend { padding: 0; margin-bottom: var(--space-2); font-weight: 700; }
 .join-callout { display: grid; gap: var(--space-4); align-items: center; }
 @media (min-width: 760px) { .join-callout { grid-template-columns: 1fr auto; } }
 
-/* 11. Technicians --------------------------------------------------------- */
+/* 11. Artisans ----------------------------------------------------------- */
 .tech-list { margin: 0; padding: 0; list-style: none; border-top: 2px solid var(--night); }
 .tech-row { display: grid; gap: var(--space-2) var(--space-5); padding: var(--space-4) 0; border-bottom: 1px solid var(--rule); }
 .tech-row h3 { margin: 0; font-size: var(--text-xl); }
@@ -501,7 +491,7 @@ legend { padding: 0; margin-bottom: var(--space-2); font-weight: 700; }
   .auth-page, .contact-page { grid-template-columns: minmax(0, 1fr) 460px; align-items: start; }
 }
 
-/* 14. Technician onboarding and workspace ---------------------------------- */
+/* 14. Artisan onboarding and workspace ---------------------------------- */
 .join-layout { display: grid; gap: var(--space-5); }
 .join-steps { display: grid; gap: var(--space-2); background: var(--zinc); border: 0; }
 .step-count { font-size: var(--text-sm); color: var(--grey); margin: 0; }

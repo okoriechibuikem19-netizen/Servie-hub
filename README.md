@@ -1,9 +1,10 @@
 # Service Hub
 
-> **Current state (Nov 2026): being refocused into a Lagos solar check-up and repair service.**
-> - Only the "Solar check-up & repair" category is enabled (`src/data/serviceConfig.js`). Other categories stay in `src/data/categories.js`, switched off.
-> - The connection-fee flow is turned off (`connectionFeeEnabled: false` in `src/data/marketplaceConfig.js`): a technician accepting a request opens contact and messaging. Sections below that describe the fee are historical.
-> - Seeded technicians in `src/data/demoData.js` are fictional demo listings (labelled "Demo listing", no real contact details, no ratings).
+> **Current state (Dec 2026): 5-service home-services marketplace for Lagos.**
+> - Enabled services (`src/data/serviceConfig.js`): Electrician, Plumber, AC technician, Cleaner, Painter. Other categories, including the earlier solar check-up, stay in `src/data/categories.js` but are switched off.
+> - Connection fee is on (`connectionFeeEnabled: true` in `src/data/marketplaceConfig.js`): request → artisan "available" (free) → customer pays ₦1,000 (simulated) → phone numbers and chat open.
+> - Demo artisans in `src/data/demoData.js` are fictional (labelled "Demo listing", no real contact details, no ratings).
+> - The solar version is preserved at the git tag `solar-version` (`git show solar-version`, `git switch --detach solar-version`).
 > - Browser test: if port 5173 is busy, run Vite on another port and set `SERVICE_HUB_PREVIEW=http://127.0.0.1:<port>`. Keep the Chrome profile outside the repo (`--user-data-dir=<temp folder>`).
 
 Service Hub by Origin Labs is an existing React/Vite marketplace prototype for local services across Nigeria: home repairs, learning, food and events, beauty and personal care. Search, provider profiles, multi-category onboarding, category-specific requests, booking history and provider listing management are preserved.

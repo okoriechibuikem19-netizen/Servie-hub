@@ -1,7 +1,7 @@
-// One place for the company name and contact copy. Change `name` once the
-// brand is chosen; every page, the header and the footer read it from here.
+// One place for the company name and tagline. Every page, the header and the
+// footer read them from here.
 export const brand = Object.freeze({
-  name: '[Brand name]',
-  tagline: 'Solar check-ups and repairs in Lagos',
+  name: 'Service Hub',
+  tagline: 'Trusted electricians, plumbers, AC technicians, cleaners and painters in Lagos',
   city: 'Lagos',
 })

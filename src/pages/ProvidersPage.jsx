@@ -26,7 +26,7 @@ export default function ProvidersPage() {
     const current = new URLSearchParams(queryKey)
     getProviders({ state: current.get('state') || '', category: current.get('category') || '', categoryGroup: current.get('group') || '', area: current.get('area') || '', maxPrice: current.get('maxPrice') || '', available: current.get('available') === 'true', sort: current.get('sort') || 'recommended', query: current.get('q') || '' })
       .then((items) => { if (live) setResults({ key: requestKey, providers: items, error: '' }) })
-      .catch(() => { if (live) setResults({ key: requestKey, providers: [], error: 'Technicians could not be loaded. Check your connection and try again.' }) })
+      .catch(() => { if (live) setResults({ key: requestKey, providers: [], error: 'Artisans could not be loaded. Check your connection and try again.' }) })
     return () => { live = false }
   }, [queryKey, requestKey])
 
@@ -46,11 +46,11 @@ export default function ProvidersPage() {
 
   return <main className="page-shell">
     <header className="page-heading">
-      <h1>Choose a technician</h1>
-      <p>Pick someone who covers your area. Every technician offers the same fixed-price solar check-up. You can change your location anytime.</p>
+      <h1>Find an artisan</h1>
+      <p>Choose a service and your area, then send a free request. You only pay the connection fee if an artisan is available and you want to continue.</p>
     </header>
     <div className="results-layout">
-      <aside className={`filter-panel panel ${filtersOpen ? 'show' : ''}`} aria-label="Filters" id="technician-filters">
+      <aside className={`filter-panel panel ${filtersOpen ? 'show' : ''}`} aria-label="Filters" id="artisan-filters">
         <div className="filter-heading"><h2><SlidersHorizontal size={18} aria-hidden="true" />Filters</h2><button className="filter-clear" type="button" onClick={clear}>Clear all</button></div>
         <div className="filter-stack">
           <LocationFields state={filters.state} area={filters.area} onChange={changeLocation} onDemoSearch={(value) => { const next = new URLSearchParams(params); next.set('state', value.state); next.set('area', value.area); next.set('locationDemo', 'true'); saveLocation(value); setParams(next); setRetryCount((count) => count + 1) }} />
@@ -60,19 +60,19 @@ export default function ProvidersPage() {
           <label className="check-row"><input type="checkbox" checked={filters.available} onChange={(event) => setFilter('available', event.target.checked)} />Available today or this week</label>
         </div>
       </aside>
-      <section aria-label="Technicians">
-        {params.get('locationDemo') === 'true' && <div className="notice location-demo-notice" role="status"><MapPin size={16} aria-hidden="true" /><span>Location demo: showing technicians in Yaba, Lagos. Your phone&apos;s location was not used. Change the area above to search elsewhere.</span></div>}
+      <section aria-label="Artisans">
+        {params.get('locationDemo') === 'true' && <div className="notice location-demo-notice" role="status"><MapPin size={16} aria-hidden="true" /><span>Location demo: showing artisans in Yaba, Lagos. Your phone&apos;s location was not used. Change the area above to search elsewhere.</span></div>}
         <form className="result-search" onSubmit={submitSearch} role="search">
-          <label className="search-control"><Search size={18} aria-hidden="true" /><span className="sr-only">Search technicians</span><input key={filters.query} name="keyword" defaultValue={filters.query} placeholder="Name, area, battery, inverter…" /></label>
+          <label className="search-control"><Search size={18} aria-hidden="true" /><span className="sr-only">Search artisans</span><input key={filters.query} name="keyword" defaultValue={filters.query} placeholder="Name, area, leak, socket…" /></label>
           <button className="button button-dark button-small" type="submit">Search</button>
-          <button className="button button-outline button-small mobile-filter-toggle" type="button" onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen} aria-controls="technician-filters"><Filter size={15} aria-hidden="true" />Area and filters</button>
+          <button className="button button-outline button-small mobile-filter-toggle" type="button" onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen} aria-controls="artisan-filters"><Filter size={15} aria-hidden="true" />Area and filters</button>
         </form>
-        <div className="results-toolbar"><strong role="status">{loading ? 'Loading…' : `${providers.length} ${providers.length === 1 ? 'technician' : 'technicians'} in ${place}`}</strong><label>Sort by <select aria-label="Sort technicians" value={filters.sort} onChange={(event) => setFilter('sort', event.target.value)}><option value="recommended">Available soonest</option><option value="price">Price: lowest first</option><option value="rating">Highest rated</option></select></label></div>
+        <div className="results-toolbar"><strong role="status">{loading ? 'Loading…' : `${providers.length} ${providers.length === 1 ? 'artisan' : 'artisans'} in ${place}`}</strong><label>Sort by <select aria-label="Sort artisans" value={filters.sort} onChange={(event) => setFilter('sort', event.target.value)}><option value="recommended">Available soonest</option><option value="price">Price: lowest first</option><option value="rating">Highest rated</option></select></label></div>
         {error ? <div className="error-state" role="alert">{error} <button type="button" className="button button-outline button-small" onClick={() => setRetryCount((count) => count + 1)}>Try again</button></div>
-          : loading ? <div className="loading-state" role="status">Loading technicians…</div>
+          : loading ? <div className="loading-state" role="status">Loading artisans…</div>
           : providers.length ? <ul className="tech-list results-list">{providers.map((provider) => <ProviderCard key={provider.id} provider={provider} />)}</ul>
-          : <div className="empty-state"><h2>No technicians cover that yet</h2><p>Try a nearby area or clear the filters. We are adding technicians across Lagos.</p><button type="button" className="button button-outline" onClick={clear}>Clear filters</button></div>}
-        <p className="estimate-note">The check-up price is fixed. Other services show a starting price; the technician confirms the full cost before any repair.</p>
+          : <div className="empty-state"><h2>No artisans cover that yet</h2><p>Try a nearby area or clear the filters. We are adding artisans across Lagos.</p><button type="button" className="button button-outline" onClick={clear}>Clear filters</button></div>}
+        <p className="estimate-note">Prices are indicative. You agree the final price with the artisan directly; the connection fee is separate.</p>
       </section>
     </div>
   </main>
