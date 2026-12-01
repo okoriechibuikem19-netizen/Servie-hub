@@ -1,0 +1,111 @@
+package ng.solar.backend;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * A tiny browser stand-in for tests: it keeps cookies between requests and,
+ * like the real frontend, copies the XSRF-TOKEN cookie into the X-XSRF-TOKEN
+ * header on POST requests. Cookies are tracked by hand so tests can inspect
+ * and tamper with them.
+ */
+public class ApiClient {
+
+	public record Result(int status, Map<String, Object> json, HttpResponse<String> raw) {
+		public String header(String name) {
+			return raw.headers().firstValue(name).orElse(null);
+		}
+
+		public List<String> setCookies() {
+			return raw.headers().allValues("Set-Cookie");
+		}
+
+		public String setCookie(String name) {
+			return setCookies().stream().filter(c -> c.startsWith(name + "=")).findFirst().orElse(null);
+		}
+
+		@SuppressWarnings("unchecked")
+		public List<Map<String, Object>> errors() {
+			return (List<Map<String, Object>>) json.getOrDefault("errors", List.of());
+		}
+	}
+
+	private final HttpClient http = HttpClient.newHttpClient();
+	private final String baseUrl;
+	private final JsonMapper json;
+	private final Map<String, String> cookies = new LinkedHashMap<>();
+	private boolean sendCsrfHeader = true;
+
+	public ApiClient(int port, JsonMapper json) {
+		this.baseUrl = "http://localhost:" + port;
+		this.json = json;
+	}
+
+	public Map<String, String> cookies() {
+		return cookies;
+	}
+
+	public ApiClient withoutCsrfHeader() {
+		this.sendCsrfHeader = false;
+		return this;
+	}
+
+	public Result get(String path) {
+		return send(HttpRequest.newBuilder(URI.create(baseUrl + path)).GET(), path);
+	}
+
+	public Result post(String path, Object body) {
+		String payload = body == null ? "" : json.writeValueAsString(body);
+		HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(baseUrl + path))
+				.header("Content-Type", "application/json")
+				.POST(HttpRequest.BodyPublishers.ofString(payload));
+		if (sendCsrfHeader && cookies.containsKey("XSRF-TOKEN")) {
+			builder.header("X-XSRF-TOKEN", cookies.get("XSRF-TOKEN"));
+		}
+		return send(builder, path);
+	}
+
+	/** Fetches a CSRF token the way the frontend does on start-up. */
+	public String fetchCsrf() {
+		return (String) get("/api/v1/auth/csrf").json().get("token");
+	}
+
+	public Result register(String fullName, String email, String password) {
+		return post("/api/v1/auth/register", Map.of("fullName", fullName, "email", email, "password", password));
+	}
+
+	public Result login(String email, String password) {
+		return post("/api/v1/auth/login", Map.of("email", email, "password", password));
+	}
+
+	@SuppressWarnings("unchecked")
+	private Result send(HttpRequest.Builder builder, String path) {
+		if (!cookies.isEmpty()) {
+			builder.header("Cookie", String.join("; ", cookies.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue()).toList()));
+		}
+		try {
+			HttpResponse<String> response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+			for (String setCookie : response.headers().allValues("Set-Cookie")) {
+				String pair = setCookie.split(";", 2)[0];
+				String name = pair.substring(0, pair.indexOf('='));
+				String value = pair.substring(pair.indexOf('=') + 1);
+				boolean expired = setCookie.toLowerCase().contains("max-age=0") || value.isEmpty();
+				if (expired) cookies.remove(name);
+				else cookies.put(name, value);
+			}
+			Map<String, Object> body = response.body().isBlank() ? Map.of() : json.readValue(response.body(), Map.class);
+			return new Result(response.statusCode(), body, response);
+		}
+		catch (IOException | InterruptedException ex) {
+			throw new IllegalStateException("Request to " + path + " failed", ex);
+		}
+	}
+}

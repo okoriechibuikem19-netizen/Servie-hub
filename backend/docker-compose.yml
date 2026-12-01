@@ -1,0 +1,37 @@
+# Local development database: MongoDB as a single-node replica set.
+#
+# Why a replica set with only one node?
+# MongoDB only supports multi-document transactions on a replica set (or a
+# sharded cluster). A plain standalone server rejects them. Later features,
+# such as "mark the quote approved AND record the payment" in one step, need
+# transactions so that either both writes happen or neither does. Running a
+# one-member replica set locally gives us the same behaviour as production
+# without needing three servers.
+#
+# The healthcheck initialises the replica set the first time the container
+# starts (rs.initiate), and simply reports healthy after that.
+#
+# Security note: this is for development only. There is no username/password,
+# and the port is bound to 127.0.0.1 so only this computer can connect.
+
+services:
+  mongo:
+    image: mongo:8.0
+    container_name: solar-mongo
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      # The member is registered as localhost:27017 so the app on your machine
+      # can reach it through the published port.
+      test: ["CMD", "mongosh", "--quiet", "--eval", "try { rs.status().ok } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] }).ok }"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  mongo-data:

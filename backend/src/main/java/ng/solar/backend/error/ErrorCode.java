@@ -1,0 +1,34 @@
+package ng.solar.backend.error;
+
+import org.springframework.http.HttpStatus;
+
+/** Every error the API can return, with its HTTP status and a short title. */
+public enum ErrorCode {
+	VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "Some fields need attention"),
+	MALFORMED_REQUEST(HttpStatus.BAD_REQUEST, "The request body could not be read"),
+	UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "Log in to continue"),
+	INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Email or password is incorrect"),
+	CSRF_INVALID(HttpStatus.FORBIDDEN, "Security token missing or expired"),
+	FORBIDDEN(HttpStatus.FORBIDDEN, "You do not have access to this"),
+	NOT_FOUND(HttpStatus.NOT_FOUND, "Not found"),
+	METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "Method not allowed"),
+	EMAIL_TAKEN(HttpStatus.CONFLICT, "Email already registered"),
+	TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts"),
+	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong");
+
+	private final HttpStatus status;
+	private final String title;
+
+	ErrorCode(HttpStatus status, String title) {
+		this.status = status;
+		this.title = title;
+	}
+
+	public HttpStatus status() {
+		return status;
+	}
+
+	public String title() {
+		return title;
+	}
+}

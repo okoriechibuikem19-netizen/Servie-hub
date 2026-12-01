@@ -1,0 +1,46 @@
+spring:
+  application:
+    name: solar-backend
+  mongodb:
+    # replicaSet=rs0 matches docker-compose.yml. Override with the MONGODB_URI
+    # environment variable in other environments.
+    uri: ${MONGODB_URI:mongodb://localhost:27017/solar?replicaSet=rs0}
+  mvc:
+    problemdetails:
+      enabled: false  # we return our own ApiError JSON everywhere
+
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+  # Behind a reverse proxy in production, uncomment so request.getRemoteAddr()
+  # is the real client IP (used by login rate limiting):
+  # forward-headers-strategy: framework
+
+app:
+  security:
+    cookie-secure: ${COOKIE_SECURE:true}
+  login-rate-limit:
+    max-failures-per-email: 5
+    max-attempts-per-ip: 30
+    window: 15m
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+---
+# Local development over plain http://localhost: cookies cannot require HTTPS.
+spring:
+  config:
+    activate:
+      on-profile: local
+app:
+  security:
+    cookie-secure: false
