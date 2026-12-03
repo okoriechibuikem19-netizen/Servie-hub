@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import DemoModeBanner from './DemoModeBanner.jsx'
 import { CircleCheck, Lock, Phone, Send } from 'lucide-react'
 import { getRequestContact, getRequestMessages, requestConnectionRefund, sendRequestMessage, simulateConnectionPayment, updateBookingStatus } from '../services/api.js'
 import { formatMoney, initials } from '../utils/format.js'
@@ -15,6 +16,7 @@ export default function RequestConnection({ booking, providerMode = false, onRef
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const lock = useRef(false)
+  const navigate = useNavigate()
   const actor = providerMode ? { role: 'provider', providerId: booking.providerId } : { role: 'customer' }
   const fee = booking.connectionFee || { amount: 0, enabled: false }
   const price = formatMoney(fee.amount)
@@ -32,6 +34,14 @@ export default function RequestConnection({ booking, providerMode = false, onRef
     if (lock.current) return
     lock.current = true; setBusy(true); setError('')
     try { await operation(); await onRefresh?.() } catch (problem) { setError(problem.message) } finally { lock.current = false; setBusy(false) }
+  }
+  // API mode returns where to pay: our demo checkout page, or Paystack (another site).
+  async function connect() {
+    const result = await simulateConnectionPayment(booking.id)
+    const target = result?.redirectTo
+    if (!target) return
+    if (target.demoMode) navigate(`/demo-checkout/${encodeURIComponent(target.reference)}`)
+    else window.location.assign(target.checkoutUrl)
   }
   const errorLine = error && <p role="alert" className="small-error">{error}</p>
 
@@ -53,9 +63,10 @@ export default function RequestConnection({ booking, providerMode = false, onRef
     if (booking.status === 'available') return <section className="reply-card is-highlight" aria-label={`Reply from ${artisanName}`}>
       {head}
       <p className="reply-message">{artisanFirst} is available for your job.</p>
-      <button type="button" className="button button-primary button-block" disabled={busy} onClick={() => act(() => simulateConnectionPayment(booking.id))}>{busy ? 'Connecting…' : `Connect for ${price}`}</button>
+      <button type="button" className="button button-primary button-block" disabled={busy} onClick={() => act(() => connect())}>{busy ? 'Connecting…' : `Connect for ${price}`}</button>
       <p className="reply-perks"><span>Get their number + chat</span><span>Money back if they ghost you</span></p>
-      <p className="pay-note"><Lock size={14} aria-hidden="true" /><span>Payments will be handled securely by Paystack. <strong>Demo mode:</strong> this simulates a successful payment and no money is taken. The fee is not {artisanFirst}&apos;s price; you agree that directly.</span></p>
+      {fee.demoMode && <DemoModeBanner />}
+      <p className="pay-note"><Lock size={14} aria-hidden="true" /><span>{fee.demoMode ? 'Payments are simulated for now and will be handled securely by Paystack.' : 'Payment is handled securely by Paystack.'} The fee is not {artisanFirst}&apos;s price; you agree that directly.</span></p>
       {errorLine}
     </section>
     if (booking.status === 'declined') return <section className="reply-card is-muted" aria-label={`Reply from ${artisanName}`}>{head}<p style={{ margin: 0 }}>Declined. {artisanFirst} can&apos;t take this job. No fee is due.</p></section>

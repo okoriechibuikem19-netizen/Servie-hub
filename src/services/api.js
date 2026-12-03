@@ -10,7 +10,8 @@ import { getRequestFields, categoryGroupFor } from '../data/categories.js'
 import { isCategoryEnabled } from '../data/serviceConfig.js'
 
 import { marketplaceConfig } from '../data/marketplaceConfig.js'
-const notYetOnServer = 'Paying the connection fee is not connected to the server yet. It arrives with the payments stage.'
+const notYetOnServer = 'Refunds and support reviews are not on the server yet. Use Contact us for now.'
+const connectedNotYet = 'You are connected. Phone numbers and chat open here in the next update.'
 const BOOKINGS_KEY = 'service-hub-bookings-v1'
 const PROVIDERS_KEY = 'service-hub-providers-v1'
 const IMAGE_DB = 'service-hub-work-images-v1'
@@ -351,7 +352,8 @@ function requestPreview(booking) {
 }
 
 // All payment and access operations here are browser simulations, not security.
-export function getConnectionFee() { return { amount: marketplaceConfig.connectionFee, currency: marketplaceConfig.currency, illustrative: true, enabled: marketplaceConfig.connectionFeeEnabled } }
+// demoMode: mock mode only ever simulates payments. In API mode the server says which gateway is on.
+export function getConnectionFee() { return { amount: marketplaceConfig.connectionFee, currency: marketplaceConfig.currency, illustrative: true, enabled: marketplaceConfig.connectionFeeEnabled, demoMode: true } }
 // With the fee on: available → customer pays (simulated) → connected.
 // With the fee off, "available" means the artisan accepted: contact opens immediately.
 const feeEnabled = () => marketplaceConfig.connectionFeeEnabled
@@ -444,7 +446,8 @@ export async function respondToRequest(providerId, requestId, response) {
   return delay(providerView(updated))
 }
 export async function simulateConnectionPayment(requestId, { customerId = getCustomerId() } = {}) {
-  if (!USE_MOCK) throw new Error(notYetOnServer)
+  // API mode: start a server checkout; the page then opens the demo checkout or Paystack.
+  if (!USE_MOCK) { requireCurrentUser(); return { redirectTo: await requestsRemote.startCheckout(requestId) } }
   if (!feeEnabled()) throw new Error('There is no connection fee. Contact opens when the artisan accepts.')
   let newlyConfirmed = false
   const updated = await mutateRequest(requestId, (item) => {
@@ -476,7 +479,7 @@ export async function updateBookingStatus(id, status, { providerId, customerId =
   return delay(providerId ? providerView(updated) : customerView(updated))
 }
 export async function getRequestContact(requestId, actor) {
-  if (!USE_MOCK) throw new Error(contactLockedMessage()) // nothing can be connected on the server before stage 4
+  if (!USE_MOCK) throw new Error(connectedNotYet) // contacts arrive in stage 5
   const item = findRequest(requestId); authorize(item, actor)
   if (!hasConnection(item)) throw new Error(contactLockedMessage())
   if (actor.role === 'provider') return delay({ name: item.customerName, phone: item.phone || '', email: item.email || '', address: item.address || '' })
@@ -484,13 +487,13 @@ export async function getRequestContact(requestId, actor) {
   return delay({ name: provider.name, phone: provider.phone || '', email: provider.email || '' })
 }
 export async function getRequestMessages(requestId, actor) {
-  if (!USE_MOCK) throw new Error(chatLockedMessage())
+  if (!USE_MOCK) throw new Error(connectedNotYet)
   const item = findRequest(requestId); authorize(item, actor)
   if (!hasConnection(item)) throw new Error(chatLockedMessage())
   return delay(item.messages)
 }
 export async function sendRequestMessage(requestId, actor, text) {
-  if (!USE_MOCK) throw new Error(chatLockedMessage())
+  if (!USE_MOCK) throw new Error(connectedNotYet)
   const body = String(text || '').trim()
   if (!body || body.length > 2000) throw new Error('Write a message between 1 and 2,000 characters.')
   const updated = await mutateRequest(requestId, (item) => {
@@ -529,3 +532,6 @@ export async function resetDemoData() {
   try { await imageTransaction('readwrite', (store, resolve) => { store.clear(); resolve(true) }) } catch {}
   return delay(true)
 }
+
+// Stage 4 payment pages (API mode only).
+export const { getDemoCheckout, completeDemoCheckout, verifyPayment } = requestsRemote

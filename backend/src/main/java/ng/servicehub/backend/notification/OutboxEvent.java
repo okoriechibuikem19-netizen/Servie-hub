@@ -30,4 +30,6 @@ public record OutboxEvent(@Id String id, String dedupKey, String type, String re
 	/** Kinds of notification. */
 	public static final String NEW_REQUEST = "NEW_REQUEST";
 	public static final String PROVIDER_REPLY = "PROVIDER_REPLY";
+	/** The customer paid the connection fee (to the artisan). */
+	public static final String CONNECTED = "CONNECTED";
 }

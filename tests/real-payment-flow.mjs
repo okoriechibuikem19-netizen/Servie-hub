@@ -1,0 +1,69 @@
+// Stage 4 end-to-end check against the real backend (simulated gateway), through
+// the Vite /api proxy. Needs the backend (local profile) and
+// `VITE_USE_MOCK=false npm run dev`. Usage:
+//   node tests/real-payment-flow.mjs http://127.0.0.1:5174 [--leave-available]
+// --leave-available stops after the artisan says "available" and prints the
+// customer login, so you can click "Connect" in the browser yourself.
+const base = (process.argv[2] || 'http://127.0.0.1:5173') + '/api/v1'
+const leaveAvailable = process.argv.includes('--leave-available')
+let failures = 0
+const check = (label, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${ok ? '' : '  ' + extra}`); if (!ok) failures++ }
+
+function browser() {
+  const jar = new Map()
+  async function call(method, path, body, extra = {}) {
+    if (method !== 'GET' && !jar.has('XSRF-TOKEN')) await call('GET', '/auth/csrf')
+    const headers = { Accept: 'application/json', ...extra }
+    if (jar.size) headers.Cookie = [...jar].map(([k, v]) => `${k}=${v}`).join('; ')
+    if (method !== 'GET') headers['X-XSRF-TOKEN'] = jar.get('XSRF-TOKEN')
+    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    const res = await fetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+    for (const c of res.headers.getSetCookie()) {
+      const [pair] = c.split(';'); const i = pair.indexOf('=')
+      const name = pair.slice(0, i), value = pair.slice(i + 1)
+      if (!value || /max-age=0/i.test(c)) jar.delete(name); else jar.set(name, value)
+    }
+    const text = await res.text()
+    let json = null; try { json = JSON.parse(text) } catch { /* not JSON */ }
+    return { status: res.status, json, text }
+  }
+  return { get: (p) => call('GET', p), post: (p, b = {}, h) => call('POST', p, b, h) }
+}
+
+const tag = Array.from({ length: 6 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join('')
+const password = 'correct horse 1'
+const artisan = browser(), customer = browser()
+const emails = { artisan: `pay.artisan.${tag}@example.test`, customer: `pay.customer.${tag}@example.test` }
+for (const [b, name, email] of [[artisan, 'Sola Pipes', emails.artisan], [customer, 'Chika Obi', emails.customer]]) {
+  await b.post('/auth/register', { fullName: name, email, password, intent: 'customer' })
+  await b.post('/auth/login', { email, password })
+}
+const profile = await artisan.post('/providers', { displayName: `Sola Pipes ${tag}`, primaryCategory: 'Plumber', bio: 'Leak repairs and new fittings.',
+  state: 'Lagos', baseArea: 'Yaba', serviceAreas: ['Yaba', 'Surulere'], phone: '08031234567',
+  services: [{ category: 'Plumber', name: 'Leak repair', description: 'Fix a leaking pipe.', pricingType: 'starting', priceKobo: 1500000 }] })
+const providerId = profile.json.id
+await artisan.post(`/providers/${providerId}/publication`, { published: true })
+const created = await customer.post('/requests', { providerId, service: 'Leak repair', serviceCategory: 'Plumber',
+  answers: { requestDetails: 'Toilet cistern keeps running.' }, state: 'Lagos', area: 'Yaba', address: '5 Example Close',
+  customerName: 'Chika Obi', phone: '08055556666' }, { 'Idempotency-Key': crypto.randomUUID() })
+const id = created.json.id
+check('artisan says available', (await artisan.post(`/requests/${id}/provider-response`, { response: 'available' })).json?.status === 'available')
+
+if (leaveAvailable) {
+  console.log(`\nReady for the browser: log in as ${emails.customer} / ${password}\nthen open /booking-confirmation/${id}`)
+  process.exit(failures ? 1 : 0)
+}
+
+check('fee says demo mode', (await customer.get('/connection-fee')).json?.demoMode === true)
+const start = await customer.post(`/requests/${id}/payment-checkout`, {}, { 'Idempotency-Key': crypto.randomUUID() })
+check('checkout: server price, simulated gateway', start.json?.amountKobo === 100000 && start.json?.provider === 'simulated', start.text.slice(0, 200))
+const ref = start.json.reference
+check('no "paid" flag can connect', (await customer.post(`/payments/${ref}/verify`, { paid: true })).json?.state === 'checkout_pending')
+check('artisan cannot complete the demo checkout', (await artisan.post(`/demo-checkout/${ref}/outcome`, { outcome: 'success' })).status === 404)
+const done = await customer.post(`/demo-checkout/${ref}/outcome`, { outcome: 'success' })
+check('simulated success → confirmed', done.json?.state === 'confirmed', done.text.slice(0, 200))
+check('request is connected', (await customer.get(`/requests/${id}`)).json?.status === 'connected')
+check('artisan sees connected', (await artisan.get(`/requests/${id}/connection`)).json?.state === 'confirmed')
+check('paying again is refused', (await customer.post(`/requests/${id}/payment-checkout`, {}, { 'Idempotency-Key': crypto.randomUUID() })).status === 409)
+console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed')
+process.exit(failures ? 1 : 0)

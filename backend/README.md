@@ -159,6 +159,50 @@ Branch on `code`, never on the text. The codes are:
 | `TOO_MANY_ATTEMPTS` | 429, with a `Retry-After` header in seconds |
 | `INTERNAL_ERROR` | 500 |
 
+## Paying the connection fee (stage 4)
+
+Payments go through a `PaymentProvider` interface (`createCheckout`, `verifyPayment`, `handleWebhook`, `refund`). Pick one with `PAYMENTS_PROVIDER`:
+
+| Value | What happens |
+|---|---|
+| `simulated` (default) | A demo gateway inside the app. "Connect for ₦1,000" opens `/demo-checkout/<reference>` with **Simulate success** / **Simulate failure**. No money moves; the app shows a "Demo mode – no real money is taken" banner. No keys needed. |
+| `paystack` | The real Paystack API. Needs `PAYSTACK_SECRET_KEY`; the app refuses to start without it, and refuses `sk_live_` keys unless `PAYSTACK_ALLOW_LIVE=true`. |
+
+| Method | Path | Who | Result |
+|---|---|---|---|
+| POST | `/requests/{id}/payment-checkout` | the request's customer | Header `Idempotency-Key`. Only when the artisan said `available`. Returns `{ reference, checkoutUrl, amountKobo, demoMode }`. An open checkout is reused |
+| GET | `/requests/{id}/connection` | its customer or artisan | `state`: `unpaid`, `checkout_pending`, `confirmed`, `failed`, `review_required`, `refund_pending` |
+| POST | `/payments/{reference}/verify` | the order's customer | Asks the gateway what happened, then applies it (after the redirect back) |
+| POST | `/payments/webhook` | the gateway | No session or CSRF; the signature on the raw body is checked (`401 INVALID_SIGNATURE` otherwise) |
+| GET / POST | `/demo-checkout/{reference}`, `/demo-checkout/{reference}/outcome` | the order's customer | Simulated gateway only |
+
+The same rules for both gateways, all in `PaymentService`:
+- **The price is the server's** (`app.connection-fee.kobo`, 100000), copied onto the order. No endpoint takes an amount or a "paid" flag from the browser.
+- **One order per request** (unique index on `requestId`), each attempt with a **unique reference** (unique index on `references`). After a failure the customer can try again on the same order with a new reference.
+- **Success is only believed after `verifyPayment` asks the gateway.** The demo buttons only change the simulated gateway's own record (`simulated_charges`), like paying at Paystack; the server then verifies it the same way.
+- **Amount and currency must match exactly**, otherwise the order becomes `review_required` and nothing is granted.
+- **Exactly once, in one MongoDB transaction:** the gateway transaction id is recorded once (`payment_transactions._id`), the order moves to `confirmed` once, the request moves `available → connected` once, and `request_connections` gets one row (`_id` = request id). Repeats, double clicks, refreshes and duplicate webhooks change nothing. Webhook events are remembered in `payment_webhook_events`.
+- **Paid after cancelling?** The money is recorded, the request stays `cancelled`, the order becomes `refund_pending`. No connection.
+
+**Later: split payments.** `CheckoutRequest.split` (artisan subaccount code + platform share) maps to Paystack's `subaccount` / `transaction_charge`, and `PaymentOrder.settlement.payoutStatus` (`not_applicable` now; later `held` → `released` after the job) covers a delayed "protected" release, without changing the order states or the interface.
+
+### Trying Paystack later (free test keys, no real money)
+
+1. Create a free account at paystack.com. Test mode works before your business is verified. In the dashboard (test mode) copy the **test secret key** (`sk_test_…`) from Settings → API Keys & Webhooks.
+2. Start the backend with Paystack switched on (PowerShell, in `backend`):
+   ```powershell
+   $env:PAYMENTS_PROVIDER="paystack"; $env:PAYSTACK_SECRET_KEY="sk_test_your_key"; $env:PUBLIC_URL="http://127.0.0.1:5173"; .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
+   ```
+   "Connect for ₦1,000" now opens Paystack's checkout. Pay with one of Paystack's test cards (listed at https://paystack.com/docs/payments/test-payments/). Paystack sends the customer back to `/payment-return`, which asks our server to verify.
+3. Webhooks (optional; the redirect alone already works): Paystack must reach your computer over HTTPS, so use a tunnel. With Cloudflare's free `cloudflared`:
+   ```powershell
+   cloudflared tunnel --url http://localhost:8080
+   ```
+   It prints an address like `https://something.trycloudflare.com`. In the Paystack dashboard (test mode) set the webhook URL to `https://something.trycloudflare.com/api/v1/payments/webhook`. (`ngrok http 8080` works the same way.) If the dashboard gives you a webhook signing secret (`whsec_…`, Developers → API configuration), also set `$env:PAYSTACK_WEBHOOK_SECRET="whsec_…"` to use the newer timestamped `Paystack-Signature` header.
+4. Switch back to the demo any time by removing `PAYMENTS_PROVIDER` (or setting it to `simulated`).
+
+Never put keys in Git, `application.yml` or the frontend. Keep them in environment variables.
+
 ## Security choices, briefly
 
 - **Passwords:** BCrypt, stored as `{bcrypt}$2a$…` so the algorithm can be upgraded later. Passwords are limited to 72 bytes because BCrypt ignores anything longer.
@@ -169,4 +213,4 @@ Branch on `code`, never on the text. The codes are:
 
 ## Database changes (migrations)
 
-Indexes are created in code on startup, before the server accepts requests. Each change is a numbered class in `src/main/java/ng/servicehub/backend/migration`, e.g. `V001UsersIndexes`. Applied versions are recorded in `schema_migrations`. Current migrations: `V001` users indexes, `V002` removes the old TECHNICIAN role, `V003` provider/catalog/work-image indexes, `V004` seeds categories, `V005` adds request questions to categories, `V006` request and notification indexes (unique idempotency key per customer). To change the database, add `V007…` with the next number. Never edit a migration that has already run, and make each one safe to run twice.
+Indexes are created in code on startup, before the server accepts requests. Each change is a numbered class in `src/main/java/ng/servicehub/backend/migration`, e.g. `V001UsersIndexes`. Applied versions are recorded in `schema_migrations`. Current migrations: `V001` users indexes, `V002` removes the old TECHNICIAN role, `V003` provider/catalog/work-image indexes, `V004` seeds categories, `V005` adds request questions to categories, `V006` request and notification indexes (unique idempotency key per customer), `V007` payment indexes (one order per request, unique references). To change the database, add `V008…` with the next number. Never edit a migration that has already run, and make each one safe to run twice.

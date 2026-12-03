@@ -102,13 +102,17 @@ public class SecurityConfig {
 				.requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
 				// Public catalogue: categories, published profiles and their images (filtered in the services).
 				.requestMatchers(HttpMethod.GET, "/api/v1/categories", "/api/v1/providers", "/api/v1/providers/*", "/api/v1/work-images/*", "/api/v1/connection-fee").permitAll()
+				// Payment provider webhooks: no session; the signature is checked instead (PaymentController).
+				.requestMatchers(HttpMethod.POST, "/api/v1/payments/webhook").permitAll()
 				.requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
 				.requestMatchers("/error").permitAll()
 				.anyRequest().authenticated())
 			.csrf(csrf -> csrf
 				.csrfTokenRepository(csrfTokenRepository)
 				// Plain handler: the header must equal the cookie value, which is what the frontend sends.
-				.csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
+				.csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
+				// The only path without CSRF: browsers never call it, and an unsigned request is rejected.
+				.ignoringRequestMatchers("/api/v1/payments/webhook"))
 			.securityContext(context -> context.securityContextRepository(securityContextRepository))
 			.sessionManagement(session -> session.sessionFixation(fixation -> fixation.newSession()))
 			// An API never redirects to a saved page after login, so don't store requests in the session.

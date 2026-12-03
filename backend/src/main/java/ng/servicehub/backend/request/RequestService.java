@@ -23,6 +23,7 @@ import ng.servicehub.backend.error.ApiException;
 import ng.servicehub.backend.error.ErrorCode;
 import ng.servicehub.backend.notification.Notifications;
 import ng.servicehub.backend.notification.OutboxEvent;
+import ng.servicehub.backend.payment.PaymentProvider;
 import ng.servicehub.backend.provider.ContactInfoGuard;
 import ng.servicehub.backend.provider.ProviderDtos.PublicProfile;
 import ng.servicehub.backend.provider.ProviderProfile;
@@ -72,7 +73,7 @@ public class RequestService {
 	private final ConnectionFee fee;
 
 	public RequestService(MongoTemplate mongo, ProviderRepository providers, CategoryService categories, Notifications notifications,
-			MongoTransactionManager transactions, JsonMapper json, Clock clock, @Value("${app.connection-fee.kobo}") long feeKobo,
+			MongoTransactionManager transactions, JsonMapper json, Clock clock, PaymentProvider paymentProvider, @Value("${app.connection-fee.kobo}") long feeKobo,
 			@Value("${app.connection-fee.currency}") String currency) {
 		this.mongo = mongo;
 		this.providers = providers;
@@ -81,7 +82,8 @@ public class RequestService {
 		this.tx = new TransactionTemplate(transactions);
 		this.json = json;
 		this.clock = clock;
-		this.fee = new ConnectionFee(feeKobo, currency, true);
+		// demoMode: the simulated gateway is on, so the app shows "no real money is taken".
+		this.fee = new ConnectionFee(feeKobo, currency, true, paymentProvider.demoMode());
 	}
 
 	public ConnectionFee fee() {

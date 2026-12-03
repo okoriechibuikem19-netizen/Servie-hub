@@ -512,3 +512,16 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Payments (stage 4): demo banner and the demo checkout page.
+   Amber on cream: 7.6:1 contrast for the text. */
+.demo-banner { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; padding: 10px 12px; background: #FFF7E6; border: 1px solid #F2D39B; border-radius: 12px; color: #6B4300; font-size: var(--text-sm); }
+.demo-banner svg { flex: none; margin-top: 2px; color: #9A6100; }
+.checkout-panel { display: grid; gap: 14px; }
+.checkout-panel h1 { margin: 0; font-size: 1.5rem; }
+.checkout-summary { display: grid; gap: 8px; margin: 0; }
+.checkout-summary div { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.checkout-summary dt { color: var(--text-2); }
+.checkout-summary dd { margin: 0; text-align: right; }
+.checkout-actions { display: grid; gap: 10px; }
+.checkout-shell { max-width: 560px; }

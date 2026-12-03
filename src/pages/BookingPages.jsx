@@ -151,6 +151,8 @@ function Field({ label, name, value, error, onChange, as = 'input', className = 
 
 export function BookingConfirmationPage() {
   const { id } = useParams()
+  // Set by the payment pages after the server checked a payment.
+  const paymentMessage = useLocation().state?.paymentMessage
   const [booking, setBooking] = useState(undefined)
   const [error, setError] = useState('')
   const [cancelling, setCancelling] = useState(false)
@@ -173,6 +175,7 @@ export function BookingConfirmationPage() {
       <p className="muted" style={{ margin: 0 }}>{booking.service} · {booking.area || 'Lagos'}</p>
       <span className="status-ref">Reference {booking.id}</span>
     </header>
+    {paymentMessage && <p className={`notice ${booking.status === 'connected' ? 'notice-success' : ''}`} role="status">{paymentMessage}</p>}
     <RequestProgress booking={booking} />
     <div className="next-step" role="status"><strong>What happens next</strong><p>{nextStepMessage(index, stopped, booking)}</p></div>
     <RequestConnection booking={booking} onRefresh={refresh} />

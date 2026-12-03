@@ -38,11 +38,16 @@ public final class RequestDtos {
 			@Email(message = "Enter a valid email.") @Size(max = 120) String email) {
 	}
 
+	/** True once the connection fee is confirmed by the server (stage 4). Contacts and chat come in stage 5. */
+	static boolean connected(ServiceRequest r) {
+		return "confirmed".equals(r.connectionState());
+	}
+
 	public record ProviderResponse(@NotBlank @Pattern(regexp = "available|declined", message = "Choose available or declined.") String response) {
 	}
 
 	/** The server's connection fee (stage 4 will charge it). Money in kobo: 100000 = ₦1,000. */
-	public record ConnectionFee(long amountKobo, String currency, boolean illustrative) {
+	public record ConnectionFee(long amountKobo, String currency, boolean illustrative, boolean demoMode) {
 	}
 
 	public record Connection(String state) {
@@ -61,7 +66,7 @@ public final class RequestDtos {
 			return new CustomerView(r.id(), r.providerId(), r.providerName(), provider, r.serviceName(), r.category(), r.answers(), r.summary(),
 					r.state(), r.area(), own == null ? null : own.address(), r.date(), r.time(), r.budgetKobo(),
 					own == null ? null : own.customerName(), own == null ? null : own.phone(), own == null ? null : own.email(),
-					r.status(), r.jobStatus(), new Connection(r.connectionState()), false, fee,
+					r.status(), r.jobStatus(), new Connection(r.connectionState()), connected(r), fee,
 					r.createdAt(), r.updatedAt(), r.respondedAt(), r.cancelledAt());
 		}
 	}
@@ -78,7 +83,7 @@ public final class RequestDtos {
 
 		static ArtisanView from(ServiceRequest r, ConnectionFee fee) {
 			return new ArtisanView(r.id(), r.providerId(), r.serviceName(), r.category(), r.answers(), r.summary(), r.state(), r.area(),
-					r.date(), r.time(), r.budgetKobo(), r.status(), r.jobStatus(), new Connection(r.connectionState()), false, fee,
+					r.date(), r.time(), r.budgetKobo(), r.status(), r.jobStatus(), new Connection(r.connectionState()), connected(r), fee,
 					r.createdAt(), r.respondedAt());
 		}
 	}

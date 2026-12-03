@@ -132,6 +132,10 @@ public class OutboxDispatcher {
 										+ "You can ask another artisan:\n")
 								+ publicUrl + "/booking-confirmation/" + p.get("requestId") + footer);
 			}
+			case OutboxEvent.CONNECTED -> new EmailMessage(recipient.getEmail(),
+					"A customer connected with you: " + p.get("category") + " in " + p.get("area"),
+					greeting + "The customer paid the connection fee for their " + p.get("category") + " request in " + p.get("area") + ".\n"
+							+ "Open your workspace to continue and agree the price and time:\n" + publicUrl + "/provider" + footer);
 			default -> throw new IllegalStateException("Unknown notification type " + event.type());
 		};
 	}

@@ -14,7 +14,7 @@ const toKobo = (naira) => (naira == null || naira === '' ? null : Math.round(Num
 
 function fee(dto) {
   const value = dto.connectionFee
-  return value ? { amount: toNaira(value.amountKobo), currency: value.currency, illustrative: value.illustrative, enabled: true } : undefined
+  return value ? { amount: toNaira(value.amountKobo), currency: value.currency, illustrative: value.illustrative, enabled: true, demoMode: Boolean(value.demoMode) } : undefined
 }
 
 /** Fields both views share. */
@@ -119,4 +119,33 @@ export async function respondToRequest(requestId, response) {
 
 export async function cancelRequest(requestId) {
   return fromCustomerView(await http.post(`/requests/${encodeURIComponent(requestId)}/cancel`))
+}
+
+// ----- paying the connection fee (stage 4) ------------------------------------
+// The browser never says "paid". It starts a checkout, the gateway (simulated or
+// Paystack) takes the payment, and the server verifies it with the gateway.
+
+/** Start or resume a checkout. Returns { reference, checkoutUrl, demoMode, amount }. */
+export async function startCheckout(requestId) {
+  const pending = `checkout:${requestId}`
+  if (!pendingKeys.has(pending)) pendingKeys.set(pending, crypto.randomUUID())
+  const result = await http.post(`/requests/${encodeURIComponent(requestId)}/payment-checkout`, {}, { headers: { 'Idempotency-Key': pendingKeys.get(pending) } })
+  pendingKeys.delete(pending)
+  return { reference: result.reference, checkoutUrl: result.checkoutUrl, demoMode: result.demoMode, amount: toNaira(result.amountKobo), currency: result.currency }
+}
+
+/** The demo checkout page's details (simulated gateway only). */
+export async function getDemoCheckout(reference) {
+  const data = await http.get(`/demo-checkout/${encodeURIComponent(reference)}`)
+  return { ...data, amount: toNaira(data.amountKobo) }
+}
+
+/** "Simulate success / failure" on the demo page; the server then verifies like a real payment. */
+export async function completeDemoCheckout(reference, success) {
+  return http.post(`/demo-checkout/${encodeURIComponent(reference)}/outcome`, { outcome: success ? 'success' : 'failure' })
+}
+
+/** After returning from the gateway: ask the server to check the payment. */
+export async function verifyPayment(reference) {
+  return http.post(`/payments/${encodeURIComponent(reference)}/verify`)
 }

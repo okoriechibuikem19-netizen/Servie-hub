@@ -51,6 +51,16 @@ app:
   notifications:
     poll-interval: 5s   # how often queued notifications are sent
 
+payments:
+  # simulated (default): demo gateway inside the app, no money moves, no keys needed.
+  # paystack: the real Paystack API; needs PAYSTACK_SECRET_KEY (use a sk_test_ key).
+  provider: ${PAYMENTS_PROVIDER:simulated}
+  paystack:
+    secret-key: ${PAYSTACK_SECRET_KEY:}
+    webhook-secret: ${PAYSTACK_WEBHOOK_SECRET:}   # whsec_… (optional; enables the timestamped signature)
+    base-url: https://api.paystack.co
+    allow-live: ${PAYSTACK_ALLOW_LIVE:false}      # sk_live_ keys are refused unless this is true
+
 management:
   health:
     mail:
