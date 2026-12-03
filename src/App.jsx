@@ -13,7 +13,7 @@ import ProviderWorkspacePage from './pages/ProviderWorkspaceManager.jsx'
 import JoinProviderPage from './pages/JoinProviderPage.jsx'
 import { DemoCheckoutPage, PaymentReturnPage } from './pages/PaymentPages.jsx'
 import AdminSupportPage from './pages/AdminSupportPage.jsx'
-import { AdminArtisans, AdminLayout, AdminMessages, AdminOverview } from './pages/AdminPages.jsx'
+import { AdminArtisans, AdminLayout, AdminMessages, AdminOverview, AdminPhotos } from './pages/AdminPages.jsx'
 
 export default function App() {
   return (
@@ -38,6 +38,7 @@ export default function App() {
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<AdminOverview />} />
             <Route path="artisans" element={<AdminArtisans />} />
+            <Route path="photos" element={<AdminPhotos />} />
             <Route path="support" element={<AdminSupportPage />} />
             <Route path="messages" element={<AdminMessages />} />
           </Route>

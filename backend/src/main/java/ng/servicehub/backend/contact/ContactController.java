@@ -1,22 +1,15 @@
 package ng.servicehub.backend.contact;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import ng.servicehub.backend.audit.AuditLog;
-import ng.servicehub.backend.error.ApiException;
-import ng.servicehub.backend.error.ErrorCode;
 import ng.servicehub.backend.notification.Notifications;
 import ng.servicehub.backend.notification.OutboxEvent;
 import ng.servicehub.backend.security.AppUserDetails;
@@ -41,8 +34,8 @@ import org.springframework.web.bind.annotation.RestController;
  * mailbox happens through the outbox; the submission's status becomes
  * "delivered" only when the email was really handed over.
  *
- * Spam protection: 5 messages per hour per IP address, and a hidden
- * "website" field that people never fill in (bots often do). Submissions are
+ * Spam protection: 5 messages per hour per IP address (RateLimitInterceptor,
+ * counted in MongoDB so all servers share it), and a hidden "website" field that people never fill in (bots often do). Submissions are
  * deleted automatically after 365 days (TTL index, migration V009).
  */
 @RestController
@@ -64,14 +57,11 @@ public class ContactController {
 	public record Receipt(String id, boolean received, boolean delivered, String message) {
 	}
 
-	static final int MAX_PER_HOUR = 5;
-
 	private final MongoTemplate mongo;
 	private final Notifications notifications;
 	private final AuditLog audit;
 	private final TransactionTemplate tx;
 	private final Clock clock;
-	private final Map<String, Deque<Instant>> recentByIp = new ConcurrentHashMap<>();
 
 	public ContactController(MongoTemplate mongo, Notifications notifications, AuditLog audit, MongoTransactionManager transactions, Clock clock) {
 		this.mongo = mongo;
@@ -82,8 +72,7 @@ public class ContactController {
 	}
 
 	@PostMapping("/contact")
-	public ResponseEntity<Receipt> submit(@Valid @RequestBody ContactForm form, HttpServletRequest http, @AuthenticationPrincipal AppUserDetails user) {
-		allow(http.getRemoteAddr());
+	public ResponseEntity<Receipt> submit(@Valid @RequestBody ContactForm form, @AuthenticationPrincipal AppUserDetails user) {
 		String id = UUID.randomUUID().toString();
 		Receipt receipt = new Receipt(id, true, false, "Thanks, we received your message. Our team replies by email, usually within one working day.");
 		if (form.website() != null && !form.website().isBlank()) {
@@ -99,24 +88,5 @@ public class ContactController {
 			return null;
 		});
 		return ResponseEntity.status(HttpStatus.ACCEPTED).body(receipt);
-	}
-
-	/** Sliding window per IP, in memory (move to MongoDB/Redis when running more than one server). */
-	private void allow(String ip) {
-		Instant now = clock.instant();
-		Deque<Instant> times = recentByIp.computeIfAbsent(ip, key -> new ArrayDeque<>());
-		synchronized (times) {
-			while (!times.isEmpty() && times.peekFirst().isBefore(now.minus(Duration.ofHours(1)))) times.pollFirst();
-			if (times.size() >= MAX_PER_HOUR) {
-				throw new ApiException(ErrorCode.TOO_MANY_ATTEMPTS, "You have sent several messages already. Please try again in an hour.",
-						java.util.List.of(), Duration.ofHours(1));
-			}
-			times.addLast(now);
-		}
-	}
-
-	/** For tests. */
-	public void clearRateLimit() {
-		recentByIp.clear();
 	}
 }

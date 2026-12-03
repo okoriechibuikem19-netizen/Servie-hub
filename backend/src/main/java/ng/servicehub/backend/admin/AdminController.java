@@ -56,11 +56,13 @@ public class AdminController {
 	private final MongoTemplate mongo;
 	private final PaymentProvider payments;
 	private final AuditLog audit;
+	private final ng.servicehub.backend.media.WorkImageService images;
 
-	public AdminController(MongoTemplate mongo, PaymentProvider payments, AuditLog audit) {
+	public AdminController(MongoTemplate mongo, PaymentProvider payments, AuditLog audit, ng.servicehub.backend.media.WorkImageService images) {
 		this.mongo = mongo;
 		this.payments = payments;
 		this.audit = audit;
+		this.images = images;
 	}
 
 	// ----- artisans ---------------------------------------------------------------
@@ -176,6 +178,23 @@ public class AdminController {
 					refunded.size(), refunded.stream().mapToLong(RefundRecord::amountKobo).sum(), payRate));
 		}
 		return new Stats(payments.demoMode(), rows);
+	}
+
+	// ----- work photos ----------------------------------------------------------------
+
+	/** Uploaded photos to check, newest first (status: unreviewed, approved, rejected, all). Staff can view any of them. */
+	@GetMapping("/work-images")
+	public List<ng.servicehub.backend.media.WorkImage> workImages(@RequestParam(defaultValue = "unreviewed") String status) {
+		return images.forReview(status);
+	}
+
+	public record Moderation(String decision, String reason) {
+	}
+
+	/** { "decision": "approve" | "reject", "reason" }. Rejecting hides the photo and removes it from profiles. */
+	@PostMapping("/work-images/{id}/moderation")
+	public ng.servicehub.backend.media.WorkImage moderate(@PathVariable String id, @RequestBody Moderation body, @AuthenticationPrincipal AppUserDetails admin) {
+		return images.moderate(id, body.decision(), body.reason(), admin.id());
 	}
 
 	// ----- audit trail ----------------------------------------------------------------

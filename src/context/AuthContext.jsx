@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { loadServerSettings } from '../services/api.js'
 import * as auth from '../services/auth.js'
 
 import { AuthContext } from './authState.js'
@@ -22,6 +23,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let live = true
+    loadServerSettings() // the server's fee and whether payments are simulated
     auth.initializeAuth()
       .then((next) => { if (live) setUser(next) })
       .catch((problem) => { if (live) setError(problem.message || 'We could not check whether you are logged in.') })

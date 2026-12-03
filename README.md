@@ -22,8 +22,9 @@ Register, login, refresh and logout, artisan search, profiles, onboarding and wo
 
 | Mode | How | Accounts |
 |---|---|---|
-| Mock (default) | `npm run dev` | localStorage in this browser; no backend needed |
-| Real | `VITE_USE_MOCK=false` | Spring Boot sessions in MongoDB, through the Vite `/api` proxy |
+| Mock (default for `npm run dev`) | `npm run dev` | localStorage in this browser; no backend needed |
+| Real | `VITE_USE_MOCK=false npm run dev` | Spring Boot sessions in MongoDB, through the Vite `/api` proxy |
+| Production build | `npm run build` | **Always the real API** (a deployed site can never quietly run on browser-only data). Only `VITE_USE_MOCK=true npm run build` makes an offline demo build |
 
 Run it on Windows (PowerShell), each in its own terminal:
 

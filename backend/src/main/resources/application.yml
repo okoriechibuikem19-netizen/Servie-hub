@@ -25,6 +25,8 @@ server:
 app:
   security:
     cookie-secure: ${COOKIE_SECURE:true}
+    # Staff need a 6-digit code from an authenticator app before using /admin.
+    admin-mfa-required: ${ADMIN_MFA_REQUIRED:true}
   storage:
     # Where uploaded work images are saved (local disk). Swap the ImageStorage
     # implementation for Cloudinary/S3 in production.
@@ -53,6 +55,12 @@ app:
   support:
     # Support reviews and Contact us messages are emailed here.
     email: ${SUPPORT_EMAIL:support@servicehub.local}
+  rate-limits:
+    enabled: true          # shared limits per IP/account (RateLimitInterceptor)
+  mfa:
+    # Encrypts staff two-step-login secrets in the database. 32 random bytes, base64.
+    # Required in production; development uses a built-in key (with a warning).
+    encryption-key: ${MFA_ENCRYPTION_KEY:}
   admin:
     # Set ONCE to promote an already-registered account to the first ADMIN; then remove it.
     # Ignored when any admin exists. See AdminBootstrap.
@@ -89,5 +97,22 @@ spring:
 app:
   security:
     cookie-secure: false
+    admin-mfa-required: false   # optional locally; you can still set it up at /admin
   demo-data:
     enabled: true
+
+---
+# Production. ProductionGuard refuses to start if anything here, or any demo
+# setting, is unsafe for real users.
+spring:
+  config:
+    activate:
+      on-profile: prod
+server:
+  forward-headers-strategy: framework   # behind an HTTPS proxy: real client IP and https scheme
+app:
+  security:
+    cookie-secure: true
+    admin-mfa-required: true
+  demo-data:
+    enabled: false

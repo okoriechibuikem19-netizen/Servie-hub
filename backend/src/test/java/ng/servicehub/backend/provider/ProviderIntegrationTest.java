@@ -35,8 +35,8 @@ import tools.jackson.databind.json.JsonMapper;
 class ProviderIntegrationTest {
 
 	private static final String PASSWORD = "SolarPass123";
-	// The smallest valid PNG header bytes are enough for the signature check.
-	private static final byte[] PNG = { (byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 'I', 'H', 'D', 'R' };
+	// A real image: uploads are now decoded and re-encoded, not just signature-checked.
+	private static final byte[] PNG = ng.servicehub.backend.TestImages.png(300, 200);
 
 	@LocalServerPort
 	int port;

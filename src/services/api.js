@@ -351,7 +351,17 @@ function requestPreview(booking) {
 
 // All payment and access operations here are browser simulations, not security.
 // demoMode: mock mode only ever simulates payments. In API mode the server says which gateway is on.
-export function getConnectionFee() { return { amount: marketplaceConfig.connectionFee, currency: marketplaceConfig.currency, illustrative: true, enabled: marketplaceConfig.connectionFeeEnabled, demoMode: true } }
+// API mode: the server owns the fee and says whether payments are simulated.
+// loadServerSettings() fills this in at start-up; until then the configured value is shown.
+let serverFee = null
+export async function loadServerSettings() {
+  if (USE_MOCK) return
+  try { serverFee = await requestsRemote.getServerFee(); window.dispatchEvent?.(new Event('service-hub-settings-loaded')) } catch { /* keep the default */ }
+}
+export function getConnectionFee() {
+  if (!USE_MOCK && serverFee) return { amount: serverFee.amountKobo / 100, currency: serverFee.currency, illustrative: serverFee.illustrative, enabled: true, demoMode: Boolean(serverFee.demoMode) }
+  return { amount: marketplaceConfig.connectionFee, currency: marketplaceConfig.currency, illustrative: true, enabled: marketplaceConfig.connectionFeeEnabled, demoMode: USE_MOCK }
+}
 // With the fee on: available → customer pays (simulated) → connected.
 // With the fee off, "available" means the artisan accepted: contact opens immediately.
 const feeEnabled = () => marketplaceConfig.connectionFeeEnabled
@@ -540,3 +550,4 @@ export const { getDemoCheckout, completeDemoCheckout, verifyPayment } = requests
 export const { getSupportQueue, decideCase, refundOrder, checkRefund } = requestsRemote
 // The /admin area (API mode only).
 export const { getAdminArtisans, setArtisanVerification, setArtisanPublished, getContactMessages, markContactHandled, getAdminStats, getAuditTrail, getServerFee } = requestsRemote
+export const { getMfaStatus, startMfaSetup, enableMfa, verifyMfa, getPhotosForReview, moderatePhoto } = requestsRemote

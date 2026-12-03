@@ -39,10 +39,11 @@ public class WorkImageController {
 		return new UploadedImage(image.id(), image.contentType(), image.sizeBytes());
 	}
 
-	/** Public if attached to a published profile; otherwise only the owner. 404 either way when not visible. */
+	/** Public if on a published profile and not rejected; otherwise only the owner or staff. 404 when not visible. */
 	@GetMapping("/{id}")
 	public ResponseEntity<byte[]> get(@PathVariable String id, @AuthenticationPrincipal AppUserDetails user) {
-		return images.loadVisible(id, user == null ? null : user.id())
+		boolean staff = user != null && user.roles().contains(ng.servicehub.backend.user.Role.ADMIN);
+		return images.loadVisible(id, user == null ? null : user.id(), staff)
 				.map(img -> ResponseEntity.ok()
 						.contentType(MediaType.parseMediaType(img.contentType()))
 						.cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate())

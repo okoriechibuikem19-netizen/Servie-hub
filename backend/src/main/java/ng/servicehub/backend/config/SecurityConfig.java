@@ -116,6 +116,11 @@ public class SecurityConfig {
 				// The only path without CSRF: browsers never call it, and an unsigned request is rejected.
 				.ignoringRequestMatchers("/api/v1/payments/webhook"))
 			.securityContext(context -> context.securityContextRepository(securityContextRepository))
+			// API responses are data, never pages: forbid scripts, framing and referrer leaks.
+			// (HSTS, nosniff and no-cache are Spring Security defaults; HSTS is sent over HTTPS.)
+			.headers(headers -> headers
+				.contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"))
+				.referrerPolicy(referrer -> referrer.policy(org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
 			.sessionManagement(session -> session.sessionFixation(fixation -> fixation.newSession()))
 			// An API never redirects to a saved page after login, so don't store requests in the session.
 			.requestCache(cache -> cache.disable())

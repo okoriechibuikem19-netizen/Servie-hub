@@ -2,7 +2,8 @@ import { useAuth } from '../context/authState.js'
 import { useEffect, useState } from 'react'
 import { Menu, RotateCcw, UserRound, Wrench, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { resetDemoData } from '../services/api.js'
+import { getConnectionFee, resetDemoData } from '../services/api.js'
+import { USE_MOCK } from '../services/auth.js'
 import { brand } from '../config/brand.js'
 
 const YEAR = new Date().getFullYear()
@@ -52,7 +53,7 @@ export default function SiteLayout() {
               <Link to="/bookings">My requests</Link>
               <Link to="/provider">{user.intent === 'provider' ? 'Artisan workspace' : 'Offer your services'}</Link>
               {user.isAdmin && <Link to="/admin">Admin</Link>}
-              <Link to="/demo-provider">Demo artisan workspace</Link>
+              {USE_MOCK && <Link to="/demo-provider">Demo artisan workspace</Link>}
               <button type="button" onClick={signOut} disabled={loggingOut}>{loggingOut ? 'Logging out…' : 'Log out'}</button>
               {logoutError && <p role="alert" className="small-error" style={{ padding: '0 12px' }}>{logoutError}</p>}
             </div>}
@@ -76,8 +77,10 @@ export default function SiteLayout() {
         </nav>
         <div className="footer-bottom">
           <span>© {YEAR} {brand.name}, Lagos</span>
-          <span>Prototype: demo listings, payments simulated.</span>
-          <button className="footer-reset" type="button" disabled={resetting} onClick={reset}><RotateCcw size={14} aria-hidden="true" />{resetting ? 'Resetting…' : 'Reset demo'}</button>
+          {USE_MOCK ? <>
+            <span>Prototype: demo listings, payments simulated.</span>
+            <button className="footer-reset" type="button" disabled={resetting} onClick={reset}><RotateCcw size={14} aria-hidden="true" />{resetting ? 'Resetting…' : 'Reset demo'}</button>
+          </> : getConnectionFee().demoMode && <span>Demo mode: payments are simulated, no real money is taken.</span>}
         </div>
       </div>
     </footer>

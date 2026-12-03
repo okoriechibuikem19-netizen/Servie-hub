@@ -35,7 +35,7 @@ public class AdminAuditInterceptor implements HandlerInterceptor, WebMvcConfigur
 
 	@Override
 	public void addInterceptors(InterceptorRegistry registry) {
-		registry.addInterceptor(this).addPathPatterns("/api/v1/admin/**");
+		registry.addInterceptor(this).addPathPatterns("/api/v1/admin/**").order(0); // before the two-step check, so refused calls are recorded too
 	}
 
 	@Override

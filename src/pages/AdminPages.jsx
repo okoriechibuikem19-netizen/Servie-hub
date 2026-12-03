@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet } from 'react-router-dom'
 import { ShieldCheck, TriangleAlert } from 'lucide-react'
 import { useAuth } from '../context/authState.js'
 import { USE_MOCK } from '../services/auth.js'
-import { getAdminArtisans, getAdminStats, getAuditTrail, getContactMessages, markContactHandled, setArtisanPublished, setArtisanVerification } from '../services/api.js'
+import { enableMfa, getAdminArtisans, getAdminStats, getAuditTrail, getContactMessages, getMfaStatus, getPhotosForReview, markContactHandled, moderatePhoto, setArtisanPublished, setArtisanVerification, startMfaSetup, verifyMfa } from '../services/api.js'
 import { formatMoney } from '../utils/format.js'
 
 const naira = (kobo) => formatMoney((kobo || 0) / 100)
@@ -28,19 +28,93 @@ function useAction() {
 // admin call from non-admins (403), whatever the browser shows.
 export function AdminLayout() {
   const { user } = useAuth()
+  const [mfa, setMfa] = useState(null)
+  const [mfaError, setMfaError] = useState('')
+  const isAdmin = Boolean(user?.isAdmin)
+  useEffect(() => { if (!USE_MOCK && isAdmin) getMfaStatus().then(setMfa).catch((problem) => setMfaError(problem.message)) }, [isAdmin])
   if (USE_MOCK) return <main className="page-shell"><div className="empty-state"><h1>Admin</h1><p>The admin area needs the real backend (VITE_USE_MOCK=false).</p></div></main>
-  if (!user?.isAdmin) return <main className="page-shell"><div className="empty-state"><h1>Staff only</h1><p>This area is for Service Hub staff.</p><Link className="button button-primary" to="/">Home</Link></div></main>
+  if (!isAdmin) return <main className="page-shell"><div className="empty-state"><h1>Staff only</h1><p>This area is for Service Hub staff.</p><Link className="button button-primary" to="/">Home</Link></div></main>
+  const head = <header className="admin-head"><ShieldCheck size={22} aria-hidden="true" /><div><h1>Admin</h1><p className="muted">Every action here is recorded with your name.</p></div></header>
+  if (!mfa) return <main className="page-shell admin-shell">{head}<p role={mfaError ? 'alert' : 'status'}>{mfaError || 'Checking…'}</p></main>
+  if (mfa.required && !mfa.verified) return <main className="page-shell admin-shell">{head}<TwoStepGate status={mfa} onDone={setMfa} /></main>
   return <main className="page-shell admin-shell">
-    <header className="admin-head"><ShieldCheck size={22} aria-hidden="true" /><div><h1>Admin</h1><p className="muted">Every action here is recorded with your name.</p></div></header>
+    {head}
     <nav className="chip-row admin-tabs" aria-label="Admin sections">
       <NavLink end className={({ isActive }) => `chip${isActive ? ' is-active' : ''}`} to="/admin">Overview</NavLink>
       <NavLink className={({ isActive }) => `chip${isActive ? ' is-active' : ''}`} to="/admin/artisans">Artisans</NavLink>
+      <NavLink className={({ isActive }) => `chip${isActive ? ' is-active' : ''}`} to="/admin/photos">Photos</NavLink>
       <NavLink className={({ isActive }) => `chip${isActive ? ' is-active' : ''}`} to="/admin/support">Support &amp; refunds</NavLink>
       <NavLink className={({ isActive }) => `chip${isActive ? ' is-active' : ''}`} to="/admin/messages">Messages</NavLink>
     </nav>
+    {!mfa.enabled && <p className="notice">Two-step login is optional here but required in production. <button type="button" className="text-link" onClick={() => setMfa({ ...mfa, required: true, verified: false })}>Set it up now</button></p>}
     <Outlet />
   </main>
 }
+
+// ---- two-step login: set up once, then a 6-digit code per login ------------------------
+
+function TwoStepGate({ status, onDone }) {
+  const [setup, setSetup] = useState(null)
+  const [code, setCode] = useState('')
+  const action = useAction()
+  const submit = (event) => {
+    event.preventDefault()
+    action.run('code', async () => onDone(status.enabled ? await verifyMfa(code) : await enableMfa(code)))
+  }
+  return <section className="panel admin-case mfa-panel" aria-labelledby="mfa-title">
+    <h2 id="mfa-title">{status.enabled ? 'Enter your 6-digit code' : 'Set up two-step login'}</h2>
+    {!status.enabled && !setup && <>
+      <p>Staff sign-ins need a code from an authenticator app (Google Authenticator, Microsoft Authenticator, Authy…) on your phone, so a stolen password alone can&apos;t open the admin area.</p>
+      <div className="admin-actions"><button type="button" className="button button-primary" disabled={Boolean(action.busy)} onClick={() => action.run('setup', async () => setSetup(await startMfaSetup()))}>Start set-up</button></div>
+    </>}
+    {setup && <>
+      <p>In your authenticator app choose <strong>Add account → Enter a setup key</strong>, name it “Service Hub”, and type this key (time-based):</p>
+      <p className="mfa-secret" aria-label="Setup key">{setup.secret.match(/.{1,4}/g).join(' ')}</p>
+      <p className="form-help">Or open this link on your phone: <a href={setup.otpauthUri}>add to authenticator</a>. Keep the key private.</p>
+    </>}
+    {(status.enabled || setup) && <form className="admin-search" onSubmit={submit}>
+      <label className="sr-only" htmlFor="mfa-code">6-digit code</label>
+      <input id="mfa-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} placeholder="123456" required />
+      <button className="button button-primary button-small" disabled={Boolean(action.busy) || code.length !== 6}>{status.enabled ? 'Continue' : 'Turn on'}</button>
+    </form>}
+    {action.error && <p role="alert" className="small-error">{action.error}</p>}
+  </section>
+}
+
+// ---- photos: staff review uploaded work photos ------------------------------------------
+
+export function AdminPhotos() {
+  const [status, setStatus] = useState('unreviewed')
+  const [photos, setPhotos] = useState(null)
+  const action = useAction()
+  const load = () => getPhotosForReview(status).then(setPhotos).catch((problem) => action.setError(problem.message))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { load() }, [status])
+  const decide = (photo, decision) => action.run(photo.id, async () => {
+    const reason = decision === 'reject' ? window.prompt('Why is this photo being removed? (kept in the record)') : ''
+    if (decision === 'reject' && !reason) return
+    await moderatePhoto(photo.id, decision, reason); await load()
+  })
+  return <section className="admin-section" aria-labelledby="photos-title">
+    <h2 id="photos-title">Work photos</h2>
+    <p className="form-help">New uploads appear here. Location data is already removed. Rejecting a photo hides it and takes it off the artisan&apos;s profile.</p>
+    <div className="chip-row">{[['unreviewed', 'To review'], ['approved', 'Approved'], ['rejected', 'Rejected']].map(([key, label]) => <button key={key} type="button" className="chip" aria-pressed={status === key} onClick={() => setStatus(key)}>{label}</button>)}</div>
+    {action.error && <p role="alert" className="notice notice-error">{action.error}</p>}
+    {!photos ? <p role="status">Loading…</p> : photos.length === 0 ? <p className="muted">Nothing here.</p>
+      : <div className="admin-photos">{photos.map((photo) => <figure key={photo.id} className="panel admin-photo">
+        <img src={workImageSrc(photo.id)} alt="Uploaded work" loading="lazy" />
+        <figcaption>
+          <span className="admin-evidence">{photo.width} × {photo.height} · {when(photo.createdAt)}{photo.moderationReason ? ` · ${photo.moderationReason}` : ''}</span>
+          {status !== 'rejected' && <div className="admin-actions">
+            {status === 'unreviewed' && <button type="button" className="button button-outline button-small" disabled={Boolean(action.busy)} onClick={() => decide(photo, 'approve')}>Approve</button>}
+            <button type="button" className="button button-danger button-small" disabled={Boolean(action.busy)} onClick={() => decide(photo, 'reject')}>Reject</button>
+          </div>}
+        </figcaption>
+      </figure>)}</div>}
+  </section>
+}
+
+const workImageSrc = (id) => `/api/v1/work-images/${encodeURIComponent(id)}`
 
 // ---- overview: weekly numbers + recent activity -------------------------------------
 

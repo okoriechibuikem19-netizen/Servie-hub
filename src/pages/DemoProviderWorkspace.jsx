@@ -1,9 +1,20 @@
 import { useEffect, useState } from 'react'
+import { USE_MOCK } from '../services/auth.js'
 import { Link, useSearchParams } from 'react-router-dom'
 import ProviderRequests from '../components/ProviderRequests.jsx'
 import { getDemoProviders, selectDemoProvider, leaveDemoProvider } from '../services/api.js'
 
 export default function DemoProviderWorkspace() {
+  if (!USE_MOCK) return <DemoOnly />
+  return <DemoWorkspace />
+}
+
+// The real backend has no shared demo artisan logins: artisans reply from their own account.
+function DemoOnly() {
+  return <main className="page-shell"><div className="empty-state"><h1>Demo artisan workspace</h1><p>This only exists in the offline demo. Artisans reply to requests from their own account in the artisan workspace.</p><Link className="button button-primary" to="/provider">Artisan workspace</Link></div></main>
+}
+
+function DemoWorkspace() {
   const [params, setParams] = useSearchParams()
   const [providers, setProviders] = useState([])
   const [selectedId, setSelectedId] = useState('')

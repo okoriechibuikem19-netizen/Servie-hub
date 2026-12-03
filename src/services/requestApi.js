@@ -201,3 +201,11 @@ export const markContactHandled = (id) => http.post(`/admin/contact/${encodeURIC
 export const getAdminStats = (weeks = 8) => http.get(`/admin/stats?weeks=${weeks}`)
 export const getAuditTrail = (limit = 30) => http.get(`/admin/audit?limit=${limit}`)
 export const getServerFee = () => http.get('/connection-fee')
+
+// ----- stage 7: staff two-step login and photo review ---------------------------------
+export const getMfaStatus = () => http.get('/admin/mfa')
+export const startMfaSetup = () => http.post('/admin/mfa/setup')
+export const enableMfa = (code) => http.post('/admin/mfa/enable', { code })
+export const verifyMfa = (code) => http.post('/admin/mfa/verify', { code })
+export const getPhotosForReview = (status = 'unreviewed') => http.get(`/admin/work-images?status=${encodeURIComponent(status)}`)
+export const moderatePhoto = (id, decision, reason) => http.post(`/admin/work-images/${encodeURIComponent(id)}/moderation`, { decision, reason })

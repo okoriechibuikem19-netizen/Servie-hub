@@ -1,4 +1,5 @@
 import { useAuth } from '../context/authState.js'
+import { USE_MOCK } from '../services/auth.js'
 import RequestConnection from '../components/RequestConnection.jsx'
 import LocationFields from '../components/LocationFields.jsx'
 import { readLocation } from '../data/locations.js'
@@ -181,7 +182,7 @@ export function BookingConfirmationPage() {
     <RequestConnection booking={booking} onRefresh={refresh} />
     <div className="confirmation-details" style={{ marginTop: 20 }}><Info label="Artisan" value={booking.providerName} /><Info label="Service" value={booking.service} /><Info label="Preferred date" value={formatDate(booking.date)} /><Info label="Area" value={booking.area || 'To be agreed'} /></div>
     <div className="confirmation-actions">
-      {booking.providerId?.startsWith('p-') && <Link className="button button-outline" to={`/demo-provider?provider=${encodeURIComponent(booking.providerId)}`}>Open demo artisan workspace</Link>}
+      {USE_MOCK && booking.providerId?.startsWith('p-') && <Link className="button button-outline" to={`/demo-provider?provider=${encodeURIComponent(booking.providerId)}`}>Open demo artisan workspace</Link>}
       <Link className="text-link" to="/providers">Find another artisan</Link>
       {canCancel && <button type="button" className="danger-link" disabled={cancelling} onClick={cancel}>{cancelling ? 'Cancelling…' : 'Cancel request'}</button>}
     </div>

@@ -284,14 +284,83 @@ Remove it the same way with `$pull`. Keep the number of admins small.
 | `sessions` | 7 days of inactivity |
 | Requests, private details, messages, payments, refunds, reviews, audit | Kept, because disputes and accounts need them. Decide a deletion policy (for example on account deletion) before launch |
 
+## Production gate (stage 7)
+
+### Going live checklist
+
+Start the backend with the `prod` profile. **`ProductionGuard` refuses to start** and lists every problem until all of these are true:
+
+| Setting | Must be |
+|---|---|
+| `PAYMENTS_PROVIDER` | `paystack`, with a live `PAYSTACK_SECRET_KEY` (`sk_live_…`) and `PAYSTACK_ALLOW_LIVE=true` (no simulated gateway, no test key) |
+| `app.demo-data.enabled` | `false` (the prod profile sets it): no fictional artisans |
+| `MAIL_MODE` / `SPRING_MAIL_HOST` | `smtp` and a real mail server |
+| `COOKIE_SECURE` | `true` (prod default) |
+| `PUBLIC_URL` | starts with `https://` |
+| `ADMIN_MFA_REQUIRED` | `true` (prod default): staff two-step login |
+| `MFA_ENCRYPTION_KEY` | set (32 random bytes, base64; see below) |
+| `ADMIN_BOOTSTRAP_EMAIL` | removed once the first admin exists |
+| `MONGODB_URI` | your production database, not `localhost:27018` |
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE="prod"; java -jar target\servicehub-backend-0.0.1-SNAPSHOT.jar
+```
+The `prod` profile also sets `server.forward-headers-strategy=framework`, so behind an HTTPS proxy (Render, Railway, nginx…) the app sees the real visitor IP (for rate limits) and HTTPS (for HSTS and secure cookies). Serve the React build from the same domain, and set these headers for the site at the proxy:
+`Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'` (add Paystack's checkout domain to `form-action`/`frame-src` if you embed it).
+
+API responses already carry `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and HSTS over HTTPS.
+
+### Rate limits
+
+Counted per account (or per IP when logged out) in the `rate_limits` collection, so **every server shares them**; old windows are deleted automatically. Over the limit: `429 TOO_MANY_ATTEMPTS` with `Retry-After`. Tune them in `RateLimitInterceptor.RULES`.
+
+| Action | Limit |
+|---|---|
+| Register | 10 per hour per IP |
+| Log in | 60 per 15 min per IP (plus 5 wrong passwords per email) |
+| Search artisans | 300 per minute per IP |
+| Send a request / reply | 20 / 120 per hour per account |
+| Start checkout / verify payment | 10 / 60 per hour per account |
+| Read contacts | 120 per hour per account |
+| Ask for a review | 5 per day per account |
+| Contact us | 5 per hour per IP |
+| Upload a photo | 60 per hour per account |
+| Staff two-step codes | 10 per 15 min per account |
+| Chat | 20 messages per minute per person (in the chat service) |
+
+The wrong-password counter (`LoginRateLimiter`) is still per server; the shared login-per-IP limit above backs it up.
+
+### Photo uploads
+
+Every upload is **decoded and re-written** before it is stored: the size in pixels is read first (100 to 8000 per side, so a "decompression bomb" is refused before decoding), then JPEG and PNG pixels are written to a fresh file, which **drops all metadata, including GPS location**. Java can't decode WebP, so for WebP the container and dimensions are checked and the `EXIF`/`XMP` chunks are removed. New photos appear in **Admin → Photos**; rejecting one hides it immediately and removes it from every profile.
+
+### Staff two-step login
+
+With `ADMIN_MFA_REQUIRED=true` (always in production), each admin sets up an authenticator app once (Admin → "Set up two-step login": type the key, or open the `otpauth` link on the phone, then enter the 6-digit code), and enters a fresh code once per login session (valid 12 hours). Codes can't be reused. The secret is stored AES-GCM encrypted with `MFA_ENCRYPTION_KEY`; generate one:
+```powershell
+$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+```
+Keep it with your other secrets. If it is lost or changed, staff set up two-step login again (delete their row in `admin_mfa`). Locally it is optional (`local` profile) and a built-in development key is used, with a warning in the log.
+
+### Backups and restore
+
+Run from the project root (needs Docker and the `servicehub-mongo` container):
+```powershell
+.\scripts\backup.ps1
+```
+```powershell
+.\scripts\restore-drill.ps1 -Archive backups\servicehub-<date>.archive.gz
+```
+`backup.ps1` makes a compressed `mongodump` archive in `backups\` (git-ignored). `restore-drill.ps1` restores it into a separate `servicehub_restore_check` database, compares every collection's count with the live one, prints `RESTORE DRILL PASSED` or `FAILED`, and deletes the check database; it never touches live data. `restore.ps1` really restores (stop the backend first; it asks you to type the database name). Also back up the uploads folder (`UPLOAD_DIR`), keep copies off the server, and run the drill regularly. In production, prefer your host's managed MongoDB backups and still run a restore drill.
+
 ## Security choices, briefly
 
 - **Passwords:** BCrypt, stored as `{bcrypt}$2a$…` so the algorithm can be upgraded later. Passwords are limited to 72 bytes because BCrypt ignores anything longer.
 - **Sessions:** stored in the MongoDB `sessions` collection, expiring after 7 days of inactivity. The browser holds only a random ID, in an HttpOnly, SameSite=Lax cookie that is Secure outside the `local` profile.
 - **Session fixation:** login always issues a new session ID and a new CSRF token.
-- **Login rate limiting:** 5 wrong passwords per email and 30 attempts per IP, within 15 minutes. The counters are in memory, so move them to MongoDB or Redis if you run more than one server.
+- **Login rate limiting:** 5 wrong passwords per email and 30 attempts per IP, within 15 minutes (in memory, per server), plus the shared 60-per-15-minutes IP limit in MongoDB (see "Rate limits").
 - **Roles:** only CUSTOMER and ADMIN. Registering always creates a CUSTOMER; ADMIN can never be self-assigned and is set directly in the database for now. There is no artisan role: being an artisan will come from owning a provider profile, so one account can both request and offer services.
 
 ## Database changes (migrations)
 
-Indexes are created in code on startup, before the server accepts requests. Each change is a numbered class in `src/main/java/ng/servicehub/backend/migration`, e.g. `V001UsersIndexes`. Applied versions are recorded in `schema_migrations`. Current migrations: `V001` users indexes, `V002` removes the old TECHNICIAN role, `V003` provider/catalog/work-image indexes, `V004` seeds categories, `V005` adds request questions to categories, `V006` request and notification indexes (unique idempotency key per customer), `V007` payment indexes (one order per request, unique references), `V008` chat message indexes, `V009` support/refund/contact/audit collections and TTL retention. To change the database, add `V010…` with the next number. Never edit a migration that has already run, and make each one safe to run twice.
+Indexes are created in code on startup, before the server accepts requests. Each change is a numbered class in `src/main/java/ng/servicehub/backend/migration`, e.g. `V001UsersIndexes`. Applied versions are recorded in `schema_migrations`. Current migrations: `V001` users indexes, `V002` removes the old TECHNICIAN role, `V003` provider/catalog/work-image indexes, `V004` seeds categories, `V005` adds request questions to categories, `V006` request and notification indexes (unique idempotency key per customer), `V007` payment indexes (one order per request, unique references), `V008` chat message indexes, `V009` support/refund/contact/audit collections and TTL retention, `V010` rate-limit expiry, staff two-step secrets and the photo review queue. To change the database, add `V011…` with the next number. Never edit a migration that has already run, and make each one safe to run twice.

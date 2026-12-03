@@ -5,13 +5,17 @@
 //   server; the browser only holds an HttpOnly cookie. The logged-in user is
 //   cached in memory below and refreshed from GET /me when the app starts.
 //   Nothing about the session is stored in localStorage or sessionStorage.
-// - MOCK (default, or VITE_USE_MOCK=true): mockAuth.js, accounts in localStorage,
-//   so the demo works with no backend.
+// - MOCK (npm run dev by default, or VITE_USE_MOCK=true): mockAuth.js, accounts in
+//   localStorage, so the demo works with no backend.
+// Production builds (npm run build) use the REAL API unless VITE_USE_MOCK=true is
+// set on purpose, so a deployed site can never quietly run on browser-only data.
 import * as mock from './mockAuth.js'
 import { clearCsrfToken, http, HttpError } from './http.js'
 
-const env = import.meta.env || {} // undefined when tests import this file in Node
-export const USE_MOCK = env.VITE_USE_MOCK !== 'false'
+const viteEnv = import.meta.env // undefined when unit tests import this file in plain Node
+const env = viteEnv || {}
+// Plain Node (unit tests): mock. Vite dev: mock unless VITE_USE_MOCK=false. Vite build: real API unless VITE_USE_MOCK=true.
+export const USE_MOCK = viteEnv === undefined || env.VITE_USE_MOCK === 'true' || (Boolean(env.DEV) && env.VITE_USE_MOCK !== 'false')
 
 let currentUser = null
 

@@ -68,8 +68,6 @@ class SupportIntegrationTest {
 	PasswordEncoder passwordEncoder;
 	@Autowired
 	OutboxDispatcher dispatcher;
-	@Autowired
-	ContactController contact;
 
 	private ApiClient ada;    // artisan
 	private ApiClient tola;   // paying customer
@@ -80,7 +78,6 @@ class SupportIntegrationTest {
 	@BeforeEach
 	void setUp() {
 		rateLimiter.clear();
-		contact.clearRateLimit();
 		RecordingMail.SENT.clear();
 		for (String c : List.of("users", "sessions", "provider_profiles", "service_requests", "request_private_details", "outbox_events",
 				"payment_orders", "payment_transactions", "payment_webhook_events", "request_connections", "simulated_charges", "request_messages",
@@ -336,8 +333,6 @@ class SupportIntegrationTest {
 		assertThat(anonymous.post("/api/v1/contact", bot).status()).as("looks accepted to the bot").isEqualTo(202);
 		assertThat(count("contact_submissions", new Query())).as("…but nothing is stored").isEqualTo(1);
 
-		for (int i = 0; i < 3; i++) anonymous.post("/api/v1/contact", form);
-		assertThat(anonymous.post("/api/v1/contact", form).status()).as("6th in an hour").isEqualTo(429);
 	}
 
 	@Test

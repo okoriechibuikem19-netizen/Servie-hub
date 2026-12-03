@@ -557,3 +557,12 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 .admin-table th:first-child { text-align: left; }
 .admin-table thead th { background: var(--surface); color: var(--text-2); font-weight: 600; }
 .admin-activity { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: var(--text-sm); }
+
+/* Stage 7: staff two-step login and photo review */
+.mfa-panel { max-width: 560px; }
+.mfa-panel h2 { margin: 0; font-size: 1.15rem; }
+.mfa-secret { font-family: ui-monospace, Consolas, monospace; font-size: 1.1rem; letter-spacing: 0.05em; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; word-break: break-all; }
+.admin-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.admin-photo { margin: 0; padding: 8px; display: grid; gap: 8px; }
+.admin-photo img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; background: var(--surface); }
+.admin-photo figcaption { display: grid; gap: 6px; }
