@@ -62,13 +62,12 @@ export default function ProvidersPage() {
       <aside className={`filter-panel panel ${filtersOpen ? 'show' : ''}`} aria-label="Filters" id="artisan-filters">
         <div className="filter-heading"><h2><SlidersHorizontal size={18} aria-hidden="true" />Filters</h2><button className="filter-clear" type="button" onClick={clear}>Clear all</button></div>
         <div className="filter-stack">
-          <LocationFields state={filters.state} area={filters.area} onChange={changeLocation} onDemoSearch={(value) => { const next = new URLSearchParams(params); next.set('state', value.state); next.set('area', value.area); next.set('locationDemo', 'true'); saveLocation(value); setParams(next); setRetryCount((count) => count + 1) }} />
+          <LocationFields state={filters.state} area={filters.area} onChange={changeLocation} />
           <label className="form-field"><span className="field-label">Most you want to pay (₦)</span><input inputMode="numeric" type="number" min="0" placeholder="No limit" value={filters.maxPrice} onChange={(event) => setFilter('maxPrice', event.target.value)} /></label>
           <label className="form-field"><span className="field-label">Sort by</span><select aria-label="Sort artisans" value={filters.sort} onChange={(event) => setFilter('sort', event.target.value)}><option value="recommended">Available soonest</option><option value="price">Price: lowest first</option><option value="rating">Highest rated</option></select></label>
         </div>
       </aside>
       <section aria-label="Artisans">
-        {params.get('locationDemo') === 'true' && <div className="notice location-demo-notice" role="status"><MapPin size={16} aria-hidden="true" /><span>Location demo: showing artisans in Yaba, Lagos. Your phone&apos;s location was not used.</span></div>}
         <form className="result-search" onSubmit={submitSearch} role="search">
           <label className="search-control"><Search size={18} aria-hidden="true" /><span className="sr-only">Search artisans</span><input key={filters.query} name="keyword" defaultValue={filters.query} placeholder="Name, area, leak, socket…" /></label>
           <button className="button button-primary" type="submit">Search</button>

@@ -180,12 +180,7 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 @media (min-width: 640px) { .location-input-grid { grid-template-columns: 1fr 1fr; } }
 .location-shortcut-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .phone-location-trigger { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-btn); color: var(--green); font-weight: 700; cursor: pointer; }
-.location-demo-badge { padding: 1px 6px; border-radius: 6px; background: var(--green-tint); color: var(--green); font-size: 12px; }
 .location-shortcut-help { color: var(--text-2); font-size: var(--text-sm); }
-.phone-location-prompt { margin-top: 12px; padding: 16px; background: var(--surface); border-radius: var(--radius-card); }
-.location-prompt-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.location-prompt-close { margin-left: auto; display: inline-grid; place-items: center; width: 40px; height: 40px; background: none; border: 0; cursor: pointer; }
-.location-sample-note { display: flex; gap: 8px; font-size: var(--text-sm); margin-bottom: 12px; }
 .phone-location-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 
 /* 7. Notices, badges ------------------------------------------------------ */
@@ -277,7 +272,6 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 .results-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
 .results-toolbar label { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); font-weight: 600; color: var(--text-2); }
 .results-toolbar select { width: auto; min-height: 40px; }
-.location-demo-notice { margin-bottom: 12px; }
 .results-layout { display: grid; gap: 16px; }
 @media (min-width: 960px) {
   .results-layout { grid-template-columns: 280px minmax(0, 1fr); gap: 24px; align-items: start; }
@@ -583,3 +577,4 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 .account-page .auth-card { max-width: 460px; margin: 0 auto; display: grid; gap: 14px; }
 .account-page h1 { margin: 0; font-size: 1.5rem; }
 .account-page form { display: grid; gap: 12px; }
+.location-status { margin: 6px 0 0; font-size: var(--text-sm); color: var(--text-card); min-height: 1em; }

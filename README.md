@@ -73,7 +73,7 @@ Existing request history is retained. Earlier fulfilment statuses are retained a
 
 ## Locations
 
-The shared location component supports 36 states and Abuja/FCT. **Use my location** is available in search, booking, provider onboarding and profile editing. It is explicitly a demo: it guides users to enable phone location and applies Yaba, Lagos as a sample; it does not access GPS. Search matches state and town/area, not geographic distance. Production requires permission-based geolocation, Nigeria reverse geocoding and provider coverage matching.
+The shared location component supports 36 states and Abuja/FCT. **Use my location** (search, booking, artisan onboarding and profile editing) asks the browser for the location, so the person sees the browser's permission prompt, and fills in the **nearest Lagos area** from the area centres in `src/data/locations.js` (`nearestLagosArea`, approximate to 1–2 km). There is no fake default: if permission is refused, the location can't be found, or the person is more than 25 km from every Lagos area (outside Lagos), nothing is filled in and they type their area. Only the area name is kept; the coordinates are never saved, put in the URL or sent to the server. Geolocation needs HTTPS (or localhost). Search still matches by area name, not by distance.
 
 ## Contact us
 
