@@ -303,7 +303,10 @@ Start the backend with the `prod` profile. **`ProductionGuard` refuses to start*
 | `MONGODB_URI` | your production database, not `localhost:27018` |
 
 ```powershell
-$env:SPRING_PROFILES_ACTIVE="prod"; java -jar target\servicehub-backend-0.0.1-SNAPSHOT.jar
+.\mvnw.cmd -DskipTests package
+```
+```powershell
+$env:SPRING_PROFILES_ACTIVE="prod"; java -jar target\servicehub-backend-0.1.0-SNAPSHOT.jar
 ```
 The `prod` profile also sets `server.forward-headers-strategy=framework`, so behind an HTTPS proxy (Render, Railway, nginx…) the app sees the real visitor IP (for rate limits) and HTTPS (for HSTS and secure cookies). Serve the React build from the same domain, and set these headers for the site at the proxy:
 `Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'` (add Paystack's checkout domain to `form-action`/`frame-src` if you embed it).
