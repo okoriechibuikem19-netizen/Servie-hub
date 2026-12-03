@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import DemoModeBanner from './DemoModeBanner.jsx'
+import { USE_MOCK } from '../services/auth.js'
 import { CircleCheck, Lock, Phone, Send } from 'lucide-react'
 import { getRequestContact, getRequestMessages, requestConnectionRefund, sendRequestMessage, simulateConnectionPayment, updateBookingStatus } from '../services/api.js'
 import { formatMoney, initials } from '../utils/format.js'
@@ -17,6 +18,8 @@ export default function RequestConnection({ booking, providerMode = false, onRef
   const [error, setError] = useState('')
   const lock = useRef(false)
   const navigate = useNavigate()
+  // One id per message being written: a resend after a network error is stored once.
+  const draftId = useRef(crypto.randomUUID())
   const actor = providerMode ? { role: 'provider', providerId: booking.providerId } : { role: 'customer' }
   const fee = booking.connectionFee || { amount: 0, enabled: false }
   const price = formatMoney(fee.amount)
@@ -28,7 +31,9 @@ export default function RequestConnection({ booking, providerMode = false, onRef
     const currentActor = providerMode ? { role: 'provider', providerId: booking.providerId } : { role: 'customer' }
     const load = () => Promise.all([getRequestContact(booking.id, currentActor), getRequestMessages(booking.id, currentActor)]).then(([details, items]) => { if (live) { setContact(details); setMessages(items) } }).catch((problem) => { if (live) setError(problem.message) })
     load(); window.addEventListener('storage', load); window.addEventListener('service-hub-requests-changed', load)
-    return () => { live = false; window.removeEventListener('storage', load); window.removeEventListener('service-hub-requests-changed', load) }
+    // Server mode: check for new messages every few seconds while the chat is open.
+    const poll = USE_MOCK ? null : window.setInterval(() => { if (!document.hidden) load() }, 5000)
+    return () => { live = false; if (poll) window.clearInterval(poll); window.removeEventListener('storage', load); window.removeEventListener('service-hub-requests-changed', load) }
   }, [booking.id, booking.providerId, booking.communicationAvailable, providerMode])
   async function act(operation) {
     if (lock.current) return
@@ -92,7 +97,7 @@ export default function RequestConnection({ booking, providerMode = false, onRef
       {paidDemo && <span>Fee paid (simulated)</span>}
     </div>
     <ol className="chat-log" aria-label="Messages">
-      {messages.length ? messages.map((message) => <li key={message.id} className={`bubble ${message.role === actor.role ? 'out' : 'in'}`}><span>{message.role === 'provider' ? 'Artisan' : 'Customer'}</span><p>{message.body}</p></li>)
+      {messages.length ? messages.map((message) => <li key={message.id} className={`bubble ${(message.mine ?? message.role === actor.role) ? 'out' : 'in'}`}><span>{message.role === 'provider' ? 'Artisan' : 'Customer'}</span><p>{message.body}</p></li>)
         : <li className="chat-empty">Say hello and agree the job, the time and the price.</li>}
     </ol>
     <div className="agree-bar">
@@ -100,12 +105,12 @@ export default function RequestConnection({ booking, providerMode = false, onRef
         : providerMode ? <><span>Agreed on price and time?</span><button type="button" className="button button-primary button-small" disabled={busy} onClick={() => act(() => updateBookingStatus(booking.id, 'accepted', { providerId: booking.providerId }))}>Mark agreed</button></>
         : <span>Agreed on price and time? {artisanFirst} marks the job agreed.</span>}
     </div>
-    <form className="chat-input" onSubmit={(event) => { event.preventDefault(); act(async () => { setMessages(await sendRequestMessage(booking.id, actor, text)); setText('') }) }}>
+    <form className="chat-input" onSubmit={(event) => { event.preventDefault(); act(async () => { setMessages(await sendRequestMessage(booking.id, actor, text, draftId.current)); draftId.current = crypto.randomUUID(); setText('') }) }}>
       <label className="sr-only" htmlFor={`message-${booking.id}`}>Message</label>
       <textarea id={`message-${booking.id}`} value={text} onChange={(event) => setText(event.target.value)} maxLength={2000} required placeholder="Type a message" />
       <button className="icon-button" disabled={busy || !text.trim()} aria-label="Send message"><Send size={18} aria-hidden="true" /><span className="sr-only">Send message</span></button>
     </form>
-    <p className="chat-note">Prototype: messages are saved in this browser only.</p>
+    <p className="chat-note">{USE_MOCK ? 'Prototype: messages are saved in this browser only.' : 'Only you and the other person can read this chat.'}</p>
     {errorLine}
     {!providerMode && booking.status === 'connected' && fee.enabled && <details className="connection-support" style={{ margin: '0 14px 14px' }}><summary>Artisan not replying? Get support</summary><p className="form-help">Ask for a review of your connection fee. In this demo the request stays in this browser: it has not reached the team, and no refund is issued automatically.</p><form onSubmit={(event) => { event.preventDefault(); act(() => requestConnectionRefund(booking.id, reason)) }}><label className="form-field"><span className="field-label">What happened?</span><textarea value={reason} onChange={(event) => setReason(event.target.value)} minLength={10} maxLength={2000} required placeholder="I connected on Monday and the artisan has not replied." /></label><button className="button button-outline button-small" disabled={busy}>Save support request</button></form><Link className="text-link" to={`/contact?request=${encodeURIComponent(booking.id)}`}>Contact us</Link></details>}
     {booking.status === 'refund_required' && <div className="notice" style={{ margin: '0 14px 14px' }}>Support review requested. This demo saved it locally; no refund has been processed.</div>}

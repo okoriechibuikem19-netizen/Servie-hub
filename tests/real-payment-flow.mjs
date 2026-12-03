@@ -27,7 +27,7 @@ function browser() {
     let json = null; try { json = JSON.parse(text) } catch { /* not JSON */ }
     return { status: res.status, json, text }
   }
-  return { get: (p) => call('GET', p), post: (p, b = {}, h) => call('POST', p, b, h) }
+  return { get: (p) => call('GET', p), post: (p, b = {}, h) => call('POST', p, b, h), patch: (p, b = {}) => call('PATCH', p, b) }
 }
 
 const tag = Array.from({ length: 6 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join('')
@@ -65,5 +65,21 @@ check('simulated success → confirmed', done.json?.state === 'confirmed', done.
 check('request is connected', (await customer.get(`/requests/${id}`)).json?.status === 'connected')
 check('artisan sees connected', (await artisan.get(`/requests/${id}/connection`)).json?.state === 'confirmed')
 check('paying again is refused', (await customer.post(`/requests/${id}/payment-checkout`, {}, { 'Idempotency-Key': crypto.randomUUID() })).status === 409)
+
+// Stage 5: contacts and chat for the paid pair only.
+const artisanContact = await customer.get(`/requests/${id}/contact`)
+check('customer gets the artisan\'s number', artisanContact.json?.phone === '08031234567', artisanContact.text.slice(0, 200))
+const customerContact = await artisan.get(`/requests/${id}/contact`)
+check('artisan gets the customer\'s number and address', customerContact.json?.phone === '08055556666' && customerContact.json?.address === '5 Example Close')
+await customer.post(`/requests/${id}/messages`, { body: 'Hello, can you come tomorrow?', clientMessageId: `msg-${tag}-1` })
+const thread = await artisan.post(`/requests/${id}/messages`, { body: 'Yes, 10am.', clientMessageId: `msg-${tag}-2` })
+check('both can chat, in order', thread.json?.map((m) => m.role).join(',') === 'customer,provider')
+const outsider = browser()
+await outsider.post('/auth/register', { fullName: 'Nosy Person', email: `nosy.${tag}@example.test`, password, intent: 'customer' })
+await outsider.post('/auth/login', { email: `nosy.${tag}@example.test`, password })
+check('an outsider gets 404 for contact and chat', (await outsider.get(`/requests/${id}/contact`)).status === 404 && (await outsider.get(`/requests/${id}/messages`)).status === 404)
+check('an empty message is refused', (await artisan.post(`/requests/${id}/messages`, { body: '  ' })).status === 400)
+check('the customer cannot mark the job agreed', (await customer.patch(`/requests/${id}/job-status`, { status: 'accepted' })).status === 403)
+check('the artisan marks the job agreed', (await artisan.patch(`/requests/${id}/job-status`, { status: 'accepted' })).json?.jobStatus === 'accepted')
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed')
 process.exit(failures ? 1 : 0)

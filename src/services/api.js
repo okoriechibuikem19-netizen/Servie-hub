@@ -11,7 +11,6 @@ import { isCategoryEnabled } from '../data/serviceConfig.js'
 
 import { marketplaceConfig } from '../data/marketplaceConfig.js'
 const notYetOnServer = 'Refunds and support reviews are not on the server yet. Use Contact us for now.'
-const connectedNotYet = 'You are connected. Phone numbers and chat open here in the next update.'
 const BOOKINGS_KEY = 'service-hub-bookings-v1'
 const PROVIDERS_KEY = 'service-hub-providers-v1'
 const IMAGE_DB = 'service-hub-work-images-v1'
@@ -464,7 +463,8 @@ export async function updateBookingStatus(id, status, { providerId, customerId =
   if (providerId && ['available', 'declined'].includes(status)) return respondToRequest(providerId, id, status)
   if (!USE_MOCK) {
     if (status === 'cancelled' && !providerId) { requireCurrentUser(); return requestsRemote.cancelRequest(id) }
-    throw new Error('Agreeing the job opens after the connection fee is paid, which is not on the server yet.')
+    if (providerId) { requireCurrentUser(); await requestsRemote.setJobStatus(id, status); return requestsRemote.getRequest(id).catch(() => null) }
+    throw new Error('Only the artisan updates the job status.')
   }
   const updated = await mutateRequest(id, (item) => {
     authorize(item, providerId ? { role: 'provider', providerId } : { role: 'customer', customerId })
@@ -479,7 +479,7 @@ export async function updateBookingStatus(id, status, { providerId, customerId =
   return delay(providerId ? providerView(updated) : customerView(updated))
 }
 export async function getRequestContact(requestId, actor) {
-  if (!USE_MOCK) throw new Error(connectedNotYet) // contacts arrive in stage 5
+  if (!USE_MOCK) return requestsRemote.getContact(requestId)
   const item = findRequest(requestId); authorize(item, actor)
   if (!hasConnection(item)) throw new Error(contactLockedMessage())
   if (actor.role === 'provider') return delay({ name: item.customerName, phone: item.phone || '', email: item.email || '', address: item.address || '' })
@@ -487,13 +487,13 @@ export async function getRequestContact(requestId, actor) {
   return delay({ name: provider.name, phone: provider.phone || '', email: provider.email || '' })
 }
 export async function getRequestMessages(requestId, actor) {
-  if (!USE_MOCK) throw new Error(connectedNotYet)
+  if (!USE_MOCK) return requestsRemote.getMessages(requestId)
   const item = findRequest(requestId); authorize(item, actor)
   if (!hasConnection(item)) throw new Error(chatLockedMessage())
   return delay(item.messages)
 }
-export async function sendRequestMessage(requestId, actor, text) {
-  if (!USE_MOCK) throw new Error(connectedNotYet)
+export async function sendRequestMessage(requestId, actor, text, clientMessageId) {
+  if (!USE_MOCK) return requestsRemote.sendMessage(requestId, text, clientMessageId)
   const body = String(text || '').trim()
   if (!body || body.length > 2000) throw new Error('Write a message between 1 and 2,000 characters.')
   const updated = await mutateRequest(requestId, (item) => {

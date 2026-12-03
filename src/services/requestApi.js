@@ -149,3 +149,27 @@ export async function completeDemoCheckout(reference, success) {
 export async function verifyPayment(reference) {
   return http.post(`/payments/${encodeURIComponent(reference)}/verify`)
 }
+
+// ----- after connecting (stage 5) ---------------------------------------------
+// The server checks on every call that you are the paid pair.
+
+/** The other person's name and phone (the artisan also gets the customer's email and address). */
+export async function getContact(requestId) {
+  return http.get(`/requests/${encodeURIComponent(requestId)}/contact`)
+}
+
+const toMessage = (item) => ({ id: item.id, role: item.role, body: item.body, mine: item.mine, createdAt: item.createdAt })
+
+export async function getMessages(requestId) {
+  return (await http.get(`/requests/${encodeURIComponent(requestId)}/messages`)).map(toMessage)
+}
+
+/** clientMessageId lets a resend after a network error be stored only once. */
+export async function sendMessage(requestId, text, clientMessageId = crypto.randomUUID()) {
+  return (await http.post(`/requests/${encodeURIComponent(requestId)}/messages`, { body: text, clientMessageId })).map(toMessage)
+}
+
+/** Artisan only: accepted → in_progress → completed. */
+export async function setJobStatus(requestId, status) {
+  return http.patch(`/requests/${encodeURIComponent(requestId)}/job-status`, { status })
+}

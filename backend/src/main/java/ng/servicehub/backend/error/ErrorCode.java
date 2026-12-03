@@ -17,6 +17,7 @@ public enum ErrorCode {
 	REQUEST_STATE_CONFLICT(HttpStatus.CONFLICT, "This request can no longer change that way"),
 	IDEMPOTENCY_KEY_REUSED(HttpStatus.CONFLICT, "This Idempotency-Key was already used for a different request"),
 	PAYMENT_NOT_ALLOWED(HttpStatus.CONFLICT, "This request cannot be paid for now"),
+	COMMUNICATION_LOCKED(HttpStatus.FORBIDDEN, "Contacts and chat open after the connection fee is paid"),
 	INVALID_SIGNATURE(HttpStatus.UNAUTHORIZED, "Signature check failed"),
 	PAYMENT_GATEWAY_ERROR(HttpStatus.BAD_GATEWAY, "The payment provider could not be reached"),
 	TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts"),

@@ -203,6 +203,19 @@ The same rules for both gateways, all in `PaymentService`:
 
 Never put keys in Git, `application.yml` or the frontend. Keep them in environment variables.
 
+## Contacts, chat and the job (stage 5)
+
+Only for the pair that paid. Every call checks again (`ConnectionAccess`): you must be the request's customer or artisan (otherwise `404`), and a paid connection with communication switched on must exist in `request_connections` (otherwise `403 COMMUNICATION_LOCKED`). A later refund (stage 6) switches communication off, and the next call is refused.
+
+| Method | Path | Who | Result |
+|---|---|---|---|
+| GET | `/requests/{id}/contact` | the paid pair | Customer gets the artisan's name and phone. Artisan gets the customer's name, phone, email and exact address |
+| GET | `/requests/{id}/messages` | the paid pair | The conversation, oldest first. Each message has `role` (`customer`/`provider`) and `mine` |
+| POST | `/requests/{id}/messages` | the paid pair | `{ "body", "clientMessageId" }`. 1–2,000 characters, plain text. The same `clientMessageId` again is stored once. 20 messages a minute per person (`429` after that) |
+| PATCH | `/requests/{id}/job-status` | the artisan | `{ "status": "accepted" | "in_progress" | "completed" }`, one step at a time; skipping a step is `409` |
+
+The browser checks for new messages every 5 seconds while a chat is open. No email is sent per message.
+
 ## Security choices, briefly
 
 - **Passwords:** BCrypt, stored as `{bcrypt}$2a$…` so the algorithm can be upgraded later. Passwords are limited to 72 bytes because BCrypt ignores anything longer.
@@ -213,4 +226,4 @@ Never put keys in Git, `application.yml` or the frontend. Keep them in environme
 
 ## Database changes (migrations)
 
-Indexes are created in code on startup, before the server accepts requests. Each change is a numbered class in `src/main/java/ng/servicehub/backend/migration`, e.g. `V001UsersIndexes`. Applied versions are recorded in `schema_migrations`. Current migrations: `V001` users indexes, `V002` removes the old TECHNICIAN role, `V003` provider/catalog/work-image indexes, `V004` seeds categories, `V005` adds request questions to categories, `V006` request and notification indexes (unique idempotency key per customer), `V007` payment indexes (one order per request, unique references). To change the database, add `V008…` with the next number. Never edit a migration that has already run, and make each one safe to run twice.
+Indexes are created in code on startup, before the server accepts requests. Each change is a numbered class in `src/main/java/ng/servicehub/backend/migration`, e.g. `V001UsersIndexes`. Applied versions are recorded in `schema_migrations`. Current migrations: `V001` users indexes, `V002` removes the old TECHNICIAN role, `V003` provider/catalog/work-image indexes, `V004` seeds categories, `V005` adds request questions to categories, `V006` request and notification indexes (unique idempotency key per customer), `V007` payment indexes (one order per request, unique references), `V008` chat message indexes. To change the database, add `V009…` with the next number. Never edit a migration that has already run, and make each one safe to run twice.
