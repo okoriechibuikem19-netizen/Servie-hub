@@ -236,14 +236,42 @@ Refunds (`RefundService`, through the same `PaymentProvider`):
 
 Contact us: the message is **saved first** (`contact_submissions`, status `received`), then emailed to `SUPPORT_EMAIL` through the outbox; only then does it become `delivered`. The queued email holds only the submission id. Spam protection: 5 messages per hour per IP and a hidden `website` field.
 
-**Staff accounts:** nobody can make themselves ADMIN. Give a registered account the role in MongoDB, then log in again and open http://127.0.0.1:5173/admin/support:
-```powershell
-docker exec -it servicehub-mongo mongosh servicehub --eval "db.users.updateOne({email:'you@example.com'},{`$addToSet:{roles:'ADMIN'}})"
-```
-
 | Variable | Default | Meaning |
 |---|---|---|
-| `SUPPORT_EMAIL` | `support@servicehub.local` | Where reviews and Contact us messages are emailed |
+| `SUPPORT_EMAIL` | `support@servicehub.local` | Where reviews and Contact us messages are emailed (the "team address") |
+
+## The admin area (/admin)
+
+Open http://127.0.0.1:5173/admin while logged in as an ADMIN (an **Admin** link appears in your account menu). Everyone else gets "Staff only", and the server answers `403` to every admin call whatever the browser does.
+
+| Tab | What you can do | API (all ADMIN only) |
+|---|---|---|
+| Overview | Weekly numbers for the last 8 weeks: requests, "available" replies, declined, **paid connections, pay rate (paid ÷ available)**, fees, refunds. Says "Simulated payments" while the demo gateway is on. Recent admin activity | `GET /admin/stats?weeks=8`, `GET /admin/audit` |
+| Artisans | Tick/untick ID, guarantor and references checks (the public "ID and guarantor checked" badge follows), unpublish a listing (reason required) or publish it again; filter by not verified / published / unpublished / demo | `GET /admin/providers?filter=&q=`, `PUT /admin/providers/{id}/verification`, `POST /admin/providers/{id}/publication` |
+| Support & refunds | "The artisan didn't respond" reviews: approve a refund (through `PaymentProvider.refund`; shows "Refunded" only after the provider confirms, labelled simulated in demo mode) or deny it | see stage 6 |
+| Messages | Contact us messages, mark them handled | `GET /admin/contact?status=open\|handled\|all`, `POST /admin/contact/{id}/handled` |
+
+**Every admin action is recorded.** `AdminAuditInterceptor` writes one `audit_events` row for every call to `/api/v1/admin/**` (who, method and route, record id, HTTP result; never the request body). Changes also get a specific event (`artisan.verification`, `artisan.unpublished`, `support.refund`, `refund.processed`, `contact.handled`, …).
+
+### Creating the first ADMIN safely
+
+Nobody can give themselves ADMIN through the app. For the very first one:
+
+1. Register a normal account in the app with **your own strong password** (e.g. `owner@yourdomain.ng`).
+2. Stop the backend and start it once with that email:
+   ```powershell
+   $env:ADMIN_BOOTSTRAP_EMAIL="owner@yourdomain.ng"; .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
+   ```
+   The log says `First admin created for account …`.
+3. Remove the variable (`Remove-Item Env:ADMIN_BOOTSTRAP_EMAIL`, and from your hosting settings), restart, then **log out and in again**; the Admin link appears.
+
+Why this is safe: it never creates an account or a password (it only promotes an account that already exists, whose password only you know); it does nothing if **any** admin already exists, so forgetting to remove it can't be used to add another admin later; only someone who controls the server's settings can set it; and the promotion is written to `audit_events`.
+
+Further admins: an existing admin's team member registers normally, then you add the role in the database and they log in again:
+```powershell
+docker exec -it servicehub-mongo mongosh servicehub --eval "db.users.updateOne({email:'teammate@example.com'},{`$addToSet:{roles:'ADMIN'}})"
+```
+Remove it the same way with `$pull`. Keep the number of admins small.
 
 ### Audit and retention
 

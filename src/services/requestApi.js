@@ -191,3 +191,13 @@ export const getSupportQueue = () => http.get('/admin/support')
 export const decideCase = (caseId, decision, note) => http.post(`/admin/support/${encodeURIComponent(caseId)}/decision`, { decision, note })
 export const refundOrder = (orderId) => http.post(`/admin/orders/${encodeURIComponent(orderId)}/refund`)
 export const checkRefund = (orderId) => http.post(`/admin/orders/${encodeURIComponent(orderId)}/refund/check`)
+
+// ----- /admin area (staff only; the server checks the ADMIN role on every call) ------
+export const getAdminArtisans = (filter = 'all', q = '') => http.get(`/admin/providers?filter=${encodeURIComponent(filter)}&q=${encodeURIComponent(q)}`)
+export const setArtisanVerification = (id, checks) => http.put(`/admin/providers/${encodeURIComponent(id)}/verification`, checks)
+export const setArtisanPublished = (id, published, reason) => http.post(`/admin/providers/${encodeURIComponent(id)}/publication`, { published, reason })
+export const getContactMessages = (status = 'open') => http.get(`/admin/contact?status=${encodeURIComponent(status)}`)
+export const markContactHandled = (id) => http.post(`/admin/contact/${encodeURIComponent(id)}/handled`)
+export const getAdminStats = (weeks = 8) => http.get(`/admin/stats?weeks=${weeks}`)
+export const getAuditTrail = (limit = 30) => http.get(`/admin/audit?limit=${limit}`)
+export const getServerFee = () => http.get('/connection-fee')

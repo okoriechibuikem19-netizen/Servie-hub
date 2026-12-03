@@ -538,3 +538,5 @@ export async function resetDemoData() {
 export const { getDemoCheckout, completeDemoCheckout, verifyPayment } = requestsRemote
 // Stage 6 staff page (API mode only).
 export const { getSupportQueue, decideCase, refundOrder, checkRefund } = requestsRemote
+// The /admin area (API mode only).
+export const { getAdminArtisans, setArtisanVerification, setArtisanPublished, getContactMessages, markContactHandled, getAdminStats, getAuditTrail, getServerFee } = requestsRemote

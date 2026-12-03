@@ -526,10 +526,34 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 .checkout-actions { display: grid; gap: 10px; }
 .checkout-shell { max-width: 560px; }
 
-/* Staff support queue (stage 6) */
-.admin-support { display: grid; gap: 18px; }
-.admin-case { display: grid; gap: 8px; margin-bottom: 12px; }
+
+/* Admin area: same tokens, panels, chips and badges as the rest of the app. */
+.admin-shell { display: grid; gap: 16px; }
+.admin-head { display: flex; gap: 12px; align-items: flex-start; }
+.admin-head svg { color: var(--green); margin-top: 6px; }
+.admin-head h1 { margin: 0; }
+.admin-head p { margin: 2px 0 0; }
+.admin-tabs a { text-decoration: none; }
+.admin-section { display: grid; gap: 12px; }
+.admin-section h2 { margin: 8px 0 0; font-size: 1.15rem; }
+.admin-case { display: grid; gap: 8px; }
 .admin-case p { margin: 0; }
-.admin-case blockquote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--border); color: var(--text-card); }
+.admin-case blockquote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--border); color: var(--text-card); white-space: pre-wrap; }
+.admin-row-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center; }
+.admin-badges { display: flex; flex-wrap: wrap; gap: 6px; }
 .admin-evidence { color: var(--text-2); font-size: var(--text-sm); }
 .admin-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.admin-checks { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 0; padding: 0; border: 0; }
+.admin-checks .check-label { display: inline-flex; gap: 6px; align-items: center; font-size: var(--text-sm); }
+.admin-note { flex: 1 1 220px; margin: 0; }
+.admin-search { display: flex; gap: 8px; }
+.admin-search input { flex: 1; min-width: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; font: inherit; }
+.admin-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.admin-kpis .panel { display: grid; gap: 4px; }
+.admin-kpis strong { font-size: 1.6rem; color: var(--text); }
+.admin-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.admin-table th, .admin-table td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.admin-table th:first-child { text-align: left; }
+.admin-table thead th { background: var(--surface); color: var(--text-2); font-weight: 600; }
+.admin-activity { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: var(--text-sm); }

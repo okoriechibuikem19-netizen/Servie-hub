@@ -18,7 +18,7 @@ Service Hub by Origin Labs is an existing React/Vite marketplace prototype for l
 
 ## Real backend auth (VITE_USE_MOCK=false)
 
-Register, login, refresh and logout, artisan search, profiles, onboarding and work photos, free requests (send, reply available/declined, cancel, history) and paying the connection fee (simulated gateway by default, Paystack ready) can use the Spring Boot backend instead of browser storage. After paying, phone numbers, the chat and the job steps come from the server too, and so do support reviews, refunds (staff page at /admin/support) and Contact us.
+Register, login, refresh and logout, artisan search, profiles, onboarding and work photos, free requests (send, reply available/declined, cancel, history) and paying the connection fee (simulated gateway by default, Paystack ready) can use the Spring Boot backend instead of browser storage. After paying, phone numbers, the chat and the job steps come from the server too, and so do support reviews, refunds and Contact us. Staff use the admin area at `/admin` (artisan checks, unpublishing, refunds, messages, weekly "do people pay?" numbers); see `backend/README.md` for creating the first admin safely.
 
 | Mode | How | Accounts |
 |---|---|---|

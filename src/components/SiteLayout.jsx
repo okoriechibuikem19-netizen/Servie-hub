@@ -51,6 +51,7 @@ export default function SiteLayout() {
             {accountOpen && <div className="account-dropdown" id="account-links" onKeyDown={closeAccount}>
               <Link to="/bookings">My requests</Link>
               <Link to="/provider">{user.intent === 'provider' ? 'Artisan workspace' : 'Offer your services'}</Link>
+              {user.isAdmin && <Link to="/admin">Admin</Link>}
               <Link to="/demo-provider">Demo artisan workspace</Link>
               <button type="button" onClick={signOut} disabled={loggingOut}>{loggingOut ? 'Logging out…' : 'Log out'}</button>
               {logoutError && <p role="alert" className="small-error" style={{ padding: '0 12px' }}>{logoutError}</p>}

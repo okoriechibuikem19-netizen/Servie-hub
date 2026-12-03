@@ -23,14 +23,20 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminProviderController {
 
 	private final ProviderService service;
+	private final ng.servicehub.backend.audit.AuditLog audit;
 
-	public AdminProviderController(ProviderService service) {
+	public AdminProviderController(ProviderService service, ng.servicehub.backend.audit.AuditLog audit) {
 		this.service = service;
+		this.audit = audit;
 	}
 
 	/** Records the outcome of ID, guarantor and reference checks. */
 	@PutMapping("/{id}/verification")
 	public OwnerProfile verify(@PathVariable String id, @Valid @RequestBody VerificationRequest request, @AuthenticationPrincipal AppUserDetails admin) {
-		return OwnerProfile.from(service.verify(id, request, admin.id()));
+		OwnerProfile result = OwnerProfile.from(service.verify(id, request, admin.id()));
+		// Unverifying is the same call with the boxes unticked; both are recorded.
+		audit.record(admin.id(), "artisan.verification", "provider_profile", id, java.util.Map.of("idChecked", String.valueOf(request.idChecked()),
+				"guarantorChecked", String.valueOf(request.guarantorChecked()), "referencesChecked", String.valueOf(request.referencesChecked())));
+		return result;
 	}
 }

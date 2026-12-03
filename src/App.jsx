@@ -13,6 +13,7 @@ import ProviderWorkspacePage from './pages/ProviderWorkspaceManager.jsx'
 import JoinProviderPage from './pages/JoinProviderPage.jsx'
 import { DemoCheckoutPage, PaymentReturnPage } from './pages/PaymentPages.jsx'
 import AdminSupportPage from './pages/AdminSupportPage.jsx'
+import { AdminArtisans, AdminLayout, AdminMessages, AdminOverview } from './pages/AdminPages.jsx'
 
 export default function App() {
   return (
@@ -34,7 +35,12 @@ export default function App() {
           <Route path="/join-provider" element={<JoinProviderPage />} />
           <Route path="/demo-checkout/:reference" element={<DemoCheckoutPage />} />
           <Route path="/payment-return" element={<PaymentReturnPage />} />
-          <Route path="/admin/support" element={<AdminSupportPage />} />
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<AdminOverview />} />
+            <Route path="artisans" element={<AdminArtisans />} />
+            <Route path="support" element={<AdminSupportPage />} />
+            <Route path="messages" element={<AdminMessages />} />
+          </Route>
           </Route>
           <Route path="*" element={<main className="page-shell"><div className="empty-state"><h1>Page not found</h1><p>That Service Hub page does not exist.</p><Link className="button button-primary" to="/">Go home</Link></div></main>} />
         </Route>

@@ -53,6 +53,10 @@ app:
   support:
     # Support reviews and Contact us messages are emailed here.
     email: ${SUPPORT_EMAIL:support@servicehub.local}
+  admin:
+    # Set ONCE to promote an already-registered account to the first ADMIN; then remove it.
+    # Ignored when any admin exists. See AdminBootstrap.
+    bootstrap-email: ${ADMIN_BOOTSTRAP_EMAIL:}
 
 payments:
   # simulated (default): demo gateway inside the app, no money moves, no keys needed.
