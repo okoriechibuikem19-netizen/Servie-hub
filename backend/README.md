@@ -284,6 +284,18 @@ Remove it the same way with `$pull`. Keep the number of admins small.
 | `sessions` | 7 days of inactivity |
 | Requests, private details, messages, payments, refunds, reviews, audit | Kept, because disputes and accounts need them. Decide a deletion policy (for example on account deletion) before launch |
 
+## Reviews
+
+| Method | Path | Who | Result |
+|---|---|---|---|
+| POST | `/requests/{id}/review` | the customer who paid for this request, once the job is `completed` | `{ "rating": 1-5, "comment" }`. One per request (`409` after that). No contact details in the text |
+| GET | `/requests/{id}/review` | its customer or artisan | The review, or `404` |
+| POST | `/reviews/{id}/reply` | the artisan who received it | `{ "text" }`, once |
+| GET | `/providers/{id}/reviews` | anyone | Visible reviews, newest first; the author shows as first name + last initial |
+| GET / POST | `/admin/reviews?status=low|visible|hidden`, `/admin/reviews/{id}/visibility` | ADMIN | Hide (reason required) or show again |
+
+The review id is the request id, so MongoDB itself guarantees one review per job. The artisan's `rating` and `reviewCount` are **recalculated on the server** from the visible reviews after every new, hidden or re-shown review (in the same transaction); the profile endpoints never accept them. Either person in the paid pair can move the job to "started" and "done" in the chat.
+
 ## Production gate (stage 7)
 
 ### Going live checklist
@@ -366,4 +378,4 @@ Run from the project root (needs Docker and the `servicehub-mongo` container):
 
 ## Database changes (migrations)
 
-Indexes are created in code on startup, before the server accepts requests. Each change is a numbered class in `src/main/java/ng/servicehub/backend/migration`, e.g. `V001UsersIndexes`. Applied versions are recorded in `schema_migrations`. Current migrations: `V001` users indexes, `V002` removes the old TECHNICIAN role, `V003` provider/catalog/work-image indexes, `V004` seeds categories, `V005` adds request questions to categories, `V006` request and notification indexes (unique idempotency key per customer), `V007` payment indexes (one order per request, unique references), `V008` chat message indexes, `V009` support/refund/contact/audit collections and TTL retention, `V010` rate-limit expiry, staff two-step secrets and the photo review queue. To change the database, add `V011…` with the next number. Never edit a migration that has already run, and make each one safe to run twice.
+Indexes are created in code on startup, before the server accepts requests. Each change is a numbered class in `src/main/java/ng/servicehub/backend/migration`, e.g. `V001UsersIndexes`. Applied versions are recorded in `schema_migrations`. Current migrations: `V001` users indexes, `V002` removes the old TECHNICIAN role, `V003` provider/catalog/work-image indexes, `V004` seeds categories, `V005` adds request questions to categories, `V006` request and notification indexes (unique idempotency key per customer), `V007` payment indexes (one order per request, unique references), `V008` chat message indexes, `V009` support/refund/contact/audit collections and TTL retention, `V010` rate-limit expiry, staff two-step secrets and the photo review queue, `V011` review indexes. To change the database, add `V012…` with the next number. Never edit a migration that has already run, and make each one safe to run twice.

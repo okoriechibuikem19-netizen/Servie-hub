@@ -209,3 +209,15 @@ export const enableMfa = (code) => http.post('/admin/mfa/enable', { code })
 export const verifyMfa = (code) => http.post('/admin/mfa/verify', { code })
 export const getPhotosForReview = (status = 'unreviewed') => http.get(`/admin/work-images?status=${encodeURIComponent(status)}`)
 export const moderatePhoto = (id, decision, reason) => http.post(`/admin/work-images/${encodeURIComponent(id)}/moderation`, { decision, reason })
+
+// ----- reviews -------------------------------------------------------------------------
+/** The review on one of my requests, or null. */
+export async function getRequestReview(requestId) {
+  try { return await http.get(`/requests/${encodeURIComponent(requestId)}/review`) }
+  catch (error) { if (error.status === 404) return null; throw error }
+}
+export const createReview = (requestId, rating, comment) => http.post(`/requests/${encodeURIComponent(requestId)}/review`, { rating, comment })
+export const replyToReview = (reviewId, text) => http.post(`/reviews/${encodeURIComponent(reviewId)}/reply`, { text })
+export const getProviderReviews = (providerId) => http.get(`/providers/${encodeURIComponent(providerId)}/reviews`)
+export const getReviewsForStaff = (status = 'visible') => http.get(`/admin/reviews?status=${encodeURIComponent(status)}`)
+export const setReviewHidden = (id, hidden, reason) => http.post(`/admin/reviews/${encodeURIComponent(id)}/visibility`, { hidden, reason })

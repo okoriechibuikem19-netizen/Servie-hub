@@ -101,7 +101,7 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
 				.requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
 				// Public catalogue: categories, published profiles and their images (filtered in the services).
-				.requestMatchers(HttpMethod.GET, "/api/v1/categories", "/api/v1/providers", "/api/v1/providers/*", "/api/v1/work-images/*", "/api/v1/connection-fee").permitAll()
+				.requestMatchers(HttpMethod.GET, "/api/v1/categories", "/api/v1/providers", "/api/v1/providers/*", "/api/v1/work-images/*", "/api/v1/connection-fee", "/api/v1/providers/*/reviews").permitAll()
 				// Payment provider webhooks: no session; the signature is checked instead (PaymentController).
 				.requestMatchers(HttpMethod.POST, "/api/v1/payments/webhook").permitAll()
 				// Contact us: anyone (CSRF still applies; rate-limited in ContactController).

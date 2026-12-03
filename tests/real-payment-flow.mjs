@@ -82,5 +82,16 @@ check('an empty message is refused', (await artisan.post(`/requests/${id}/messag
 check('an outsider cannot mark the job agreed', (await outsider.patch(`/requests/${id}/job-status`, { status: 'accepted' })).status === 404)
 check('the customer marks the job agreed', (await customer.patch(`/requests/${id}/job-status`, { status: 'accepted' })).json?.jobStatus === 'accepted')
 check('the artisan moves it to in progress', (await artisan.patch(`/requests/${id}/job-status`, { status: 'in_progress' })).json?.jobStatus === 'in_progress')
+check('no review before the job is done', (await customer.post(`/requests/${id}/review`, { rating: 5 })).status === 409)
+check('the customer marks the job done', (await customer.patch(`/requests/${id}/job-status`, { status: 'completed' })).json?.jobStatus === 'completed')
+
+// Reviews: the paying customer, once; the artisan replies once; the rating is the server's.
+const posted = await customer.post(`/requests/${id}/review`, { rating: 4, comment: 'Quick and tidy.' })
+check('the customer posts a 4-star review', posted.status === 201 && posted.json?.authorName === 'Chika O.', posted.text.slice(0, 200))
+check('only one review per job', (await customer.post(`/requests/${id}/review`, { rating: 5 })).status === 409)
+check('the artisan replies once', (await artisan.post(`/reviews/${id}/reply`, { text: 'Thank you, Chika!' })).status === 200
+  && (await artisan.post(`/reviews/${id}/reply`, { text: 'Again' })).status === 409)
+const shown = await outsider.get(`/providers/${providerId}`)
+check('the public profile shows the server-calculated rating', shown.json?.rating === 4 && shown.json?.reviewCount === 1, shown.text.slice(0, 200))
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed')
 process.exit(failures ? 1 : 0)

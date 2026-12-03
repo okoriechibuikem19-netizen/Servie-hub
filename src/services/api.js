@@ -551,3 +551,5 @@ export const { getSupportQueue, decideCase, refundOrder, checkRefund } = request
 // The /admin area (API mode only).
 export const { getAdminArtisans, setArtisanVerification, setArtisanPublished, getContactMessages, markContactHandled, getAdminStats, getAuditTrail, getServerFee } = requestsRemote
 export const { getMfaStatus, startMfaSetup, enableMfa, verifyMfa, getPhotosForReview, moderatePhoto } = requestsRemote
+// Reviews (API mode).
+export const { getRequestReview, createReview, replyToReview, getProviderReviews, getReviewsForStaff, setReviewHidden } = requestsRemote

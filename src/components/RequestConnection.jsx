@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import DemoModeBanner from './DemoModeBanner.jsx'
+import ReviewPanel from './ReviewPanel.jsx'
 import { USE_MOCK } from '../services/auth.js'
 import { CircleCheck, Lock, Phone, Send } from 'lucide-react'
 import { getRequestContact, getRequestMessages, requestConnectionRefund, sendRequestMessage, simulateConnectionPayment, updateBookingStatus } from '../services/api.js'
@@ -103,9 +104,12 @@ export default function RequestConnection({ booking, providerMode = false, onRef
         : <li className="chat-empty">Say hello and agree the job, the time and the price.</li>}
     </ol>
     <div className="agree-bar">
-      {jobAgreed ? <span><strong>Job agreed.</strong> {booking.jobStatus === 'completed' ? 'Marked as done.' : 'Pay the artisan directly, as agreed.'}</span>
+      {booking.jobStatus === 'completed' ? <span><strong>Job done.</strong> Thanks for using Service Hub.</span>
+        : booking.jobStatus === 'in_progress' ? <><span><strong>Job in progress.</strong></span><button type="button" className="button button-primary button-small" disabled={busy} onClick={() => act(() => updateBookingStatus(booking.id, 'completed', providerMode ? { providerId: booking.providerId } : {}))}>Mark job done</button></>
+        : jobAgreed ? <><span><strong>Job agreed.</strong> Pay the artisan directly, as agreed.</span><button type="button" className="button button-outline button-small" disabled={busy} onClick={() => act(() => updateBookingStatus(booking.id, 'in_progress', providerMode ? { providerId: booking.providerId } : {}))}>Mark job started</button></>
         : <><span>Agreed on price and time?</span><button type="button" className="button button-primary button-small" disabled={busy} onClick={() => act(() => updateBookingStatus(booking.id, 'accepted', providerMode ? { providerId: booking.providerId } : {}))}>Mark agreed</button></>}
     </div>
+    {!USE_MOCK && booking.jobStatus === 'completed' && <ReviewPanel booking={booking} providerMode={providerMode} />}
     <form className="chat-input" onSubmit={(event) => { event.preventDefault(); act(async () => { setMessages(await sendRequestMessage(booking.id, actor, text, draftId.current)); draftId.current = crypto.randomUUID(); setText('') }) }}>
       <label className="sr-only" htmlFor={`message-${booking.id}`}>Message</label>
       <textarea id={`message-${booking.id}`} value={text} onChange={(event) => setText(event.target.value)} maxLength={2000} required placeholder="Type a message" />

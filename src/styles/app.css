@@ -566,3 +566,14 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 .admin-photo { margin: 0; padding: 8px; display: grid; gap: 8px; }
 .admin-photo img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; background: var(--surface); }
 .admin-photo figcaption { display: grid; gap: 6px; }
+
+/* Reviews */
+.stars { display: inline-flex; gap: 1px; vertical-align: -2px; color: var(--border); }
+.stars .is-on { color: #B7791F; fill: #F6C453; }
+.review-panel { display: grid; gap: 8px; margin: 0 14px 14px; padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.star-input { display: flex; gap: 4px; border: 0; margin: 0; padding: 0; }
+.star-input legend { font-weight: 600; margin-bottom: 4px; }
+.star-input label { cursor: pointer; color: var(--border); }
+.star-input label.is-on svg { color: #B7791F; fill: #F6C453; }
+.star-input label:focus-within { outline: 2px solid var(--green); outline-offset: 2px; border-radius: 6px; }
+.review-reply { margin: 6px 0 0; padding-left: 10px; border-left: 3px solid var(--green-tint, #E8F6EF); color: var(--text-card); }

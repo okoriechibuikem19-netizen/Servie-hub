@@ -51,6 +51,7 @@ public class RateLimitInterceptor implements HandlerInterceptor, WebMvcConfigure
 			new Rule("support", "POST", "/api/v1/requests/*/support", 5, Duration.ofDays(1), Key.ACCOUNT),
 			new Rule("contact-form", "POST", "/api/v1/contact", 5, Duration.ofHours(1), Key.IP),
 			new Rule("upload", "POST", "/api/v1/work-images", 60, Duration.ofHours(1), Key.ACCOUNT),
+			new Rule("review", "POST", "/api/v1/requests/*/review", 10, Duration.ofDays(1), Key.ACCOUNT),
 			new Rule("mfa", "POST", "/api/v1/admin/mfa/*", 10, Duration.ofMinutes(15), Key.ACCOUNT));
 
 	private final RateLimiter limiter;

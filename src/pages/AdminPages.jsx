@@ -3,7 +3,8 @@ import { Link, NavLink, Outlet } from 'react-router-dom'
 import { ShieldCheck, TriangleAlert } from 'lucide-react'
 import { useAuth } from '../context/authState.js'
 import { USE_MOCK } from '../services/auth.js'
-import { enableMfa, getAdminArtisans, getAdminStats, getAuditTrail, getContactMessages, getMfaStatus, getPhotosForReview, markContactHandled, moderatePhoto, setArtisanPublished, setArtisanVerification, startMfaSetup, verifyMfa } from '../services/api.js'
+import { enableMfa, getAdminArtisans, getAdminStats, getAuditTrail, getContactMessages, getMfaStatus, getPhotosForReview, getReviewsForStaff, markContactHandled, moderatePhoto, setArtisanPublished, setArtisanVerification, setReviewHidden, startMfaSetup, verifyMfa } from '../services/api.js'
+import { Stars } from '../components/ReviewPanel.jsx'
 import { formatMoney } from '../utils/format.js'
 
 const naira = (kobo) => formatMoney((kobo || 0) / 100)
@@ -43,6 +44,7 @@ export function AdminLayout() {
       <NavLink end className={({ isActive }) => `chip${isActive ? ' is-active' : ''}`} to="/admin">Overview</NavLink>
       <NavLink className={({ isActive }) => `chip${isActive ? ' is-active' : ''}`} to="/admin/artisans">Artisans</NavLink>
       <NavLink className={({ isActive }) => `chip${isActive ? ' is-active' : ''}`} to="/admin/photos">Photos</NavLink>
+      <NavLink className={({ isActive }) => `chip${isActive ? ' is-active' : ''}`} to="/admin/reviews">Reviews</NavLink>
       <NavLink className={({ isActive }) => `chip${isActive ? ' is-active' : ''}`} to="/admin/support">Support &amp; refunds</NavLink>
       <NavLink className={({ isActive }) => `chip${isActive ? ' is-active' : ''}`} to="/admin/messages">Messages</NavLink>
     </nav>
@@ -236,6 +238,38 @@ export function AdminMessages() {
         <blockquote>{message.message}</blockquote>
         {message.status !== 'handled' && <div className="admin-actions"><button type="button" className="button button-outline button-small" disabled={Boolean(action.busy)}
           onClick={() => action.run(message.id, async () => { await markContactHandled(message.id); await load() })}>Mark handled</button></div>}
+      </article>)}
+  </section>
+}
+
+// ---- reviews: staff hide abusive ones (the rating is recalculated on the server) ---------------
+
+export function AdminReviews() {
+  const [status, setStatus] = useState('low')
+  const [reviews, setReviews] = useState(null)
+  const action = useAction()
+  const load = () => getReviewsForStaff(status).then(setReviews).catch((problem) => action.setError(problem.message))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { load() }, [status])
+  const toggle = (review, hidden) => action.run(review.requestId, async () => {
+    const reason = hidden ? window.prompt('Why is this review hidden? (kept in the record)') : ''
+    if (hidden && !reason) return
+    await setReviewHidden(review.requestId, hidden, reason); await load()
+  })
+  return <section className="admin-section" aria-labelledby="reviews-title">
+    <h2 id="reviews-title">Reviews</h2>
+    <p className="form-help">Hide reviews that are abusive, fake or share personal details. The artisan&apos;s rating is recalculated straight away.</p>
+    <div className="chip-row">{[['low', '1–2 stars'], ['visible', 'All visible'], ['hidden', 'Hidden']].map(([key, label]) => <button key={key} type="button" className="chip" aria-pressed={status === key} onClick={() => setStatus(key)}>{label}</button>)}</div>
+    {action.error && <p role="alert" className="notice notice-error">{action.error}</p>}
+    {!reviews ? <p role="status">Loading…</p> : reviews.length === 0 ? <p className="muted">No reviews here.</p>
+      : reviews.map((review) => <article key={review.requestId} className="panel admin-case">
+        <div className="admin-row-head"><div><Stars rating={review.rating} /> <strong>{review.authorName}</strong> <span className="muted">· <Link to={`/providers/${review.providerId}`}>artisan profile</Link> · {when(review.createdAt)}</span></div>
+          {review.hidden && <span className="badge badge-grey">Hidden: {review.hiddenReason}</span>}</div>
+        {review.comment && <blockquote>{review.comment}</blockquote>}
+        {review.reply && <p className="form-help">Artisan replied: {review.reply.text}</p>}
+        <div className="admin-actions">{review.hidden
+          ? <button type="button" className="button button-outline button-small" disabled={Boolean(action.busy)} onClick={() => toggle(review, false)}>Show again</button>
+          : <button type="button" className="button button-danger button-small" disabled={Boolean(action.busy)} onClick={() => toggle(review, true)}>Hide</button>}</div>
       </article>)}
   </section>
 }
