@@ -27,6 +27,8 @@ app:
     cookie-secure: ${COOKIE_SECURE:true}
     # Staff need a 6-digit code from an authenticator app before using /admin.
     admin-mfa-required: ${ADMIN_MFA_REQUIRED:true}
+    # Sending requests and creating an artisan profile need a confirmed email.
+    require-verified-email: ${REQUIRE_VERIFIED_EMAIL:true}
   storage:
     # Where uploaded work images are saved (local disk). Swap the ImageStorage
     # implementation for Cloudinary/S3 in production.
@@ -98,6 +100,7 @@ app:
   security:
     cookie-secure: false
     admin-mfa-required: false   # optional locally; you can still set it up at /admin
+    require-verified-email: false   # verification links are in the server log locally
   demo-data:
     enabled: true
 

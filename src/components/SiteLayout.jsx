@@ -4,6 +4,7 @@ import { Menu, RotateCcw, UserRound, Wrench, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { getConnectionFee, resetDemoData } from '../services/api.js'
 import { USE_MOCK } from '../services/auth.js'
+import { resendVerification } from '../services/accountApi.js'
 import { brand } from '../config/brand.js'
 
 const YEAR = new Date().getFullYear()
@@ -64,6 +65,7 @@ export default function SiteLayout() {
         <button className="mobile-menu" type="button" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="main-nav">{menuOpen ? <X size={20} /> : <Menu size={20} />}</button>
       </div>
     </header>
+    {!USE_MOCK && user && !user.emailVerified && <VerifyEmailBanner email={user.email} />}
     <div id="content" tabIndex={-1}><Outlet key={user?.id || 'visitor'} /></div>
     <footer className="site-footer">
       <div className="footer-inner">
@@ -85,4 +87,16 @@ export default function SiteLayout() {
       </div>
     </footer>
   </>
+}
+
+// Shown until the account's email is confirmed (the server needs it before requests and artisan profiles).
+function VerifyEmailBanner({ email }) {
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function resend() {
+    setBusy(true)
+    try { setNote((await resendVerification()).message) } catch (problem) { setNote(problem.message) } finally { setBusy(false) }
+  }
+  return <div className="verify-banner" role="status"><span>Please confirm your email: we sent a link to <strong>{email}</strong>.</span>
+    {note ? <span>{note}</span> : <button type="button" className="button button-outline button-small" disabled={busy} onClick={resend}>{busy ? 'Sending…' : 'Send a new link'}</button>}</div>
 }

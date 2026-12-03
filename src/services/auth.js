@@ -21,7 +21,7 @@ let currentUser = null
 
 // Only what the UI needs. isAdmin only decides whether to SHOW the Admin link;
 // the server checks the ADMIN role on every admin call.
-const toUser = (data) => (data ? { id: data.id, fullName: data.fullName, email: data.email, intent: data.intent || 'customer', isAdmin: Array.isArray(data.roles) && data.roles.includes('ADMIN') } : null)
+const toUser = (data) => (data ? { id: data.id, fullName: data.fullName, email: data.email, intent: data.intent || 'customer', isAdmin: Array.isArray(data.roles) && data.roles.includes('ADMIN'), emailVerified: data.emailVerified !== false } : null)
 function notify() { globalThis.window?.dispatchEvent?.(new Event('service-hub-auth-changed')) }
 function setUser(user) { currentUser = user; notify(); return user }
 

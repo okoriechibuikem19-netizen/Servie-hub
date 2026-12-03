@@ -284,6 +284,21 @@ Remove it the same way with `$pull`. Keep the number of admins small.
 | `sessions` | 7 days of inactivity |
 | Requests, private details, messages, payments, refunds, reviews, audit | Kept, because disputes and accounts need them. Decide a deletion policy (for example on account deletion) before launch |
 
+## Passwords and email confirmation
+
+| Method | Path | Who | Result |
+|---|---|---|---|
+| POST | `/auth/password-reset` | anyone | `{ "email" }` → always `202` with the same message, whether or not the account exists. Emails a link valid **30 minutes** |
+| POST | `/auth/reset-password` | anyone with the link | `{ "token", "password" }`. Sets the password, confirms the email, and **signs out every session** of that account |
+| POST | `/auth/verify-email` | anyone with the link | `{ "token" }` (link sent at sign-up, valid **24 hours**) |
+| POST | `/auth/resend-verification` | logged in | A new confirmation link (the old one stops working) |
+
+The links carry 32 random bytes; the database (`account_tokens`) stores only their **SHA-256 hash**, so a copy of the database can't be used to take over accounts. Each link works **once** (one atomic update), a new link cancels older unused ones, and expired ones are deleted by a TTL index. These emails are sent directly, not through the outbox, so the raw token is never stored. The frontend removes the token from the address bar as soon as the page opens.
+
+Signing out after a reset: the account's sessions are deleted, and because a request that is still running can save its session back, every login session that started **before the last password change** (`users.credentialsChangedAt`) is also refused on its next request (`StaleSessionFilter`).
+
+`/me` now includes `emailVerified`. With `REQUIRE_VERIFIED_EMAIL=true` (default; required in production; off in the `local` profile) **sending a request and creating an artisan profile need a confirmed email** (`403 EMAIL_NOT_VERIFIED`); the app shows a banner with "Send a new link". Locally (`MAIL_MODE=log`) the links appear in the server log. Accounts made before this feature are unconfirmed: in production they confirm through the banner.
+
 ## Reviews
 
 | Method | Path | Who | Result |
@@ -378,4 +393,4 @@ Run from the project root (needs Docker and the `servicehub-mongo` container):
 
 ## Database changes (migrations)
 
-Indexes are created in code on startup, before the server accepts requests. Each change is a numbered class in `src/main/java/ng/servicehub/backend/migration`, e.g. `V001UsersIndexes`. Applied versions are recorded in `schema_migrations`. Current migrations: `V001` users indexes, `V002` removes the old TECHNICIAN role, `V003` provider/catalog/work-image indexes, `V004` seeds categories, `V005` adds request questions to categories, `V006` request and notification indexes (unique idempotency key per customer), `V007` payment indexes (one order per request, unique references), `V008` chat message indexes, `V009` support/refund/contact/audit collections and TTL retention, `V010` rate-limit expiry, staff two-step secrets and the photo review queue, `V011` review indexes. To change the database, add `V012…` with the next number. Never edit a migration that has already run, and make each one safe to run twice.
+Indexes are created in code on startup, before the server accepts requests. Each change is a numbered class in `src/main/java/ng/servicehub/backend/migration`, e.g. `V001UsersIndexes`. Applied versions are recorded in `schema_migrations`. Current migrations: `V001` users indexes, `V002` removes the old TECHNICIAN role, `V003` provider/catalog/work-image indexes, `V004` seeds categories, `V005` adds request questions to categories, `V006` request and notification indexes (unique idempotency key per customer), `V007` payment indexes (one order per request, unique references), `V008` chat message indexes, `V009` support/refund/contact/audit collections and TTL retention, `V010` rate-limit expiry, staff two-step secrets and the photo review queue, `V011` review indexes, `V012` account tokens and sessions by account. To change the database, add `V013…` with the next number. Never edit a migration that has already run, and make each one safe to run twice.

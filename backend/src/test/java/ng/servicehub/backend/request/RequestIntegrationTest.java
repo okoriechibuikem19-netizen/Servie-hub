@@ -410,6 +410,7 @@ class RequestIntegrationTest {
 		ApiClient artisan = account("Ada Plumbing", "ada@example.com");
 		String providerId = publishedProfile(artisan, "Ada Plumbing");
 		ApiClient customer = account("Tola Bello", "tola@example.com");
+		RecordingMail.SENT.clear(); // only the notifications below, not the sign-up emails
 		String yes = send(customer, plumbingRequest(providerId));
 		String no = send(customer, plumbingRequest(providerId));
 		artisan.post("/api/v1/requests/" + yes + "/provider-response", Map.of("response", "available"));
@@ -433,6 +434,7 @@ class RequestIntegrationTest {
 		ApiClient artisan = account("Ada Plumbing", "ada@example.com");
 		String providerId = publishedProfile(artisan, "Ada Plumbing");
 		ApiClient customer = account("Tola Bello", "tola@example.com");
+		RecordingMail.SENT.clear(); // only the notification below, not the sign-up emails
 
 		// The mail server is down while the customer sends a request: the request still succeeds…
 		RecordingMail.down = true;

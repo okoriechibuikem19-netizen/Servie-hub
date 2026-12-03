@@ -12,6 +12,7 @@ import { BookingFormPage, BookingConfirmationPage, BookingsPage } from './pages/
 import ProviderWorkspacePage from './pages/ProviderWorkspaceManager.jsx'
 import JoinProviderPage from './pages/JoinProviderPage.jsx'
 import { DemoCheckoutPage, PaymentReturnPage } from './pages/PaymentPages.jsx'
+import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/AccountPages.jsx'
 import AdminSupportPage from './pages/AdminSupportPage.jsx'
 import { AdminArtisans, AdminLayout, AdminMessages, AdminOverview, AdminPhotos, AdminReviews } from './pages/AdminPages.jsx'
 
@@ -26,6 +27,9 @@ export default function App() {
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/contact" element={<ContactPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route element={<RequireAuth />}>
           <Route path="/book/:providerId" element={<BookingFormPage />} />
           <Route path="/booking-confirmation/:id" element={<BookingConfirmationPage />} />

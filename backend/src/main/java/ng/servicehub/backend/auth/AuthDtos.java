@@ -47,10 +47,10 @@ public final class AuthDtos {
 	}
 
 	/** What the frontend may see about an account. Never includes the password hash. */
-	public record UserResponse(String id, String fullName, String email, String intent, List<Role> roles) {
+	public record UserResponse(String id, String fullName, String email, String intent, List<Role> roles, boolean emailVerified) {
 		public static UserResponse from(User user) {
 			return new UserResponse(user.getId(), user.getFullName(), user.getEmail(), user.getIntent(),
-					user.getRoles().stream().sorted().toList());
+					user.getRoles().stream().sorted().toList(), user.getEmailVerifiedAt() != null);
 		}
 	}
 

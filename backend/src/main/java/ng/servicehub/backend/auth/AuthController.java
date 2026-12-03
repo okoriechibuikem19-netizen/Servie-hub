@@ -52,9 +52,13 @@ public class AuthController {
 	private final CsrfTokenRepository csrfTokenRepository;
 	private final SecurityContextHolderStrategy contextHolder = SecurityContextHolder.getContextHolderStrategy();
 
+	private final ng.servicehub.backend.account.AccountController accounts;
+
 	public AuthController(RegistrationService registrationService, AuthenticationManager authenticationManager,
 			SessionAuthenticationStrategy sessionAuthenticationStrategy, SecurityContextRepository securityContextRepository,
-			LoginRateLimiter rateLimiter, UserRepository users, CsrfTokenRepository csrfTokenRepository) {
+			LoginRateLimiter rateLimiter, UserRepository users, CsrfTokenRepository csrfTokenRepository,
+			ng.servicehub.backend.account.AccountController accounts) {
+		this.accounts = accounts;
 		this.registrationService = registrationService;
 		this.authenticationManager = authenticationManager;
 		this.sessionAuthenticationStrategy = sessionAuthenticationStrategy;
@@ -78,7 +82,9 @@ public class AuthController {
 	@PostMapping("/register")
 	@ResponseStatus(HttpStatus.CREATED)
 	public UserResponse register(@Valid @RequestBody RegisterRequest request) {
-		return UserResponse.from(registrationService.registerCustomer(request));
+		var user = registrationService.registerCustomer(request);
+		accounts.sendVerification(user); // "Confirm your email" link; sending problems never fail sign-up
+		return UserResponse.from(user);
 	}
 
 	@PostMapping("/login")

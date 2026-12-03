@@ -44,6 +44,7 @@ public class ProductionGuard implements InitializingBean {
 		if (!env.getProperty("app.security.admin-mfa-required", Boolean.class, true)) p.add("app.security.admin-mfa-required must be true (two-step login for staff)");
 		String mfaKey = env.getProperty("app.mfa.encryption-key", "");
 		if (mfaKey.isBlank()) p.add("MFA_ENCRYPTION_KEY is not set (32 random bytes, base64)");
+		if (!env.getProperty("app.security.require-verified-email", Boolean.class, true)) p.add("app.security.require-verified-email must be true");
 		if (env.getProperty("app.rate-limits.enabled", Boolean.class, true) == Boolean.FALSE) p.add("app.rate-limits.enabled must be true");
 		if (env.getProperty("app.admin.bootstrap-email", "").isBlank() == false) p.add("ADMIN_BOOTSTRAP_EMAIL is still set; remove it once the first admin exists");
 		if (env.getProperty("spring.mongodb.uri", "").contains("localhost:27018")) p.add("MONGODB_URI still points at the local development database");

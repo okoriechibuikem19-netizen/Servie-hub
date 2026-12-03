@@ -29,6 +29,10 @@ public class User {
 	private boolean enabled = true;
 	/** "customer" or "provider": onboarding preference chosen at sign-up. Never a permission. */
 	private String intent = "customer";
+	/** When the person confirmed their email (link in the verification email); null until then. */
+	private Instant emailVerifiedAt;
+	/** Last password change; login sessions that started earlier are ended (StaleSessionFilter). */
+	private Instant credentialsChangedAt;
 	@CreatedDate
 	private Instant createdAt;
 	@LastModifiedDate
@@ -81,5 +85,9 @@ public class User {
 
 	public Instant getCreatedAt() {
 		return createdAt;
+	}
+
+	public Instant getEmailVerifiedAt() {
+		return emailVerifiedAt;
 	}
 }

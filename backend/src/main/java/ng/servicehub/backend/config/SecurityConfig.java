@@ -94,11 +94,16 @@ public class SecurityConfig {
 
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http, CsrfTokenRepository csrfTokenRepository,
-			SecurityContextRepository securityContextRepository, JsonSecurityErrorHandlers errors) throws Exception {
+			SecurityContextRepository securityContextRepository, JsonSecurityErrorHandlers errors,
+			org.springframework.data.mongodb.core.MongoTemplate mongo) throws Exception {
 		http
+			// Logins that started before the last password change are ended (see StaleSessionFilter).
+			.addFilterAfter(new ng.servicehub.backend.security.StaleSessionFilter(mongo),
+					org.springframework.security.web.context.SecurityContextHolderFilter.class)
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
-				.requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
+				.requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/password-reset",
+						"/api/v1/auth/reset-password", "/api/v1/auth/verify-email").permitAll()
 				.requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
 				// Public catalogue: categories, published profiles and their images (filtered in the services).
 				.requestMatchers(HttpMethod.GET, "/api/v1/categories", "/api/v1/providers", "/api/v1/providers/*", "/api/v1/work-images/*", "/api/v1/connection-fee", "/api/v1/providers/*/reviews").permitAll()

@@ -39,6 +39,10 @@ public class RateLimitInterceptor implements HandlerInterceptor, WebMvcConfigure
 	/** The rules, in one place. Edit here to tune them. */
 	static final List<Rule> RULES = List.of(
 			new Rule("register", "POST", "/api/v1/auth/register", 10, Duration.ofHours(1), Key.IP),
+			new Rule("forgot-password", "POST", "/api/v1/auth/password-reset", 5, Duration.ofHours(1), Key.IP),
+			new Rule("reset-password", "POST", "/api/v1/auth/reset-password", 10, Duration.ofHours(1), Key.IP),
+			new Rule("verify-email", "POST", "/api/v1/auth/verify-email", 20, Duration.ofHours(1), Key.IP),
+			new Rule("resend-verification", "POST", "/api/v1/auth/resend-verification", 5, Duration.ofHours(1), Key.ACCOUNT),
 			new Rule("login-ip", "POST", "/api/v1/auth/login", 60, Duration.ofMinutes(15), Key.IP),
 			new Rule("search", "GET", "/api/v1/providers", 300, Duration.ofMinutes(1), Key.IP),
 			new Rule("request", "POST", "/api/v1/requests", 20, Duration.ofHours(1), Key.ACCOUNT),
