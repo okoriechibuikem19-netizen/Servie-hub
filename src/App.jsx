@@ -13,6 +13,7 @@ import ProviderWorkspacePage from './pages/ProviderWorkspaceManager.jsx'
 import JoinProviderPage from './pages/JoinProviderPage.jsx'
 import { DemoCheckoutPage, PaymentReturnPage } from './pages/PaymentPages.jsx'
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/AccountPages.jsx'
+import { PrivacyPage, TermsPage } from './pages/LegalPages.jsx'
 import AdminSupportPage from './pages/AdminSupportPage.jsx'
 import { AdminArtisans, AdminLayout, AdminMessages, AdminOverview, AdminPhotos, AdminReviews } from './pages/AdminPages.jsx'
 
@@ -27,6 +28,8 @@ export default function App() {
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/contact" element={<ContactPage />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />

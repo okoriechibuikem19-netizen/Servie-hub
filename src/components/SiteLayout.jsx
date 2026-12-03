@@ -76,6 +76,8 @@ export default function SiteLayout() {
           <Link to="/join-provider">For artisans</Link>
           <Link to="/bookings">My requests</Link>
           <Link to="/contact">Contact us</Link>
+          <Link to="/terms">Terms (draft)</Link>
+          <Link to="/privacy">Privacy (draft)</Link>
         </nav>
         <div className="footer-bottom">
           <span>© {YEAR} {brand.name}, Lagos</span>
