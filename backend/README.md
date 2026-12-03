@@ -31,6 +31,15 @@ cd "C:\Users\USER\Desktop\MyProjects\Chisom service hub\Service-hub\backend"
    ```powershell
    .\mvnw.cmd test
    ```
+   **If Docker won't start**, run the tests against a MongoDB you start yourself (it must be a replica set). With MongoDB 8 installed, in a second terminal:
+   ```powershell
+   mkdir $env:TEMP\sh-test-db -Force; & "C:\Program Files\MongoDB\Server\8.0\bin\mongod.exe" --replSet rs0 --port 27019 --bind_ip 127.0.0.1 --dbpath $env:TEMP\sh-test-db
+   ```
+   Once, to make it a replica set: `mongosh --port 27019 --eval "rs.initiate()"`. Then:
+   ```powershell
+   $env:SPRING_MONGODB_URI="mongodb://127.0.0.1:27019/servicehub-test?replicaSet=rs0"; .\mvnw.cmd test
+   ```
+   When `SPRING_MONGODB_URI` is set the Docker container is skipped. Drop the `servicehub-test` database between runs if a migration changed.
 4. Stop MongoDB (`-v` also deletes its data):
    ```powershell
    docker compose down
@@ -70,6 +79,30 @@ User JSON: `{ "id", "fullName", "email", "intent", "roles": ["CUSTOMER"] }`
 
 Frontend flow: `GET /auth/csrf` on start → `POST /auth/login` → `GET /auth/csrf` again (login and logout both replace the token).
 
+### Categories, artisan profiles and work images (stage 2)
+
+| Method | Path | Who | Result |
+|---|---|---|---|
+| GET | `/categories` | anyone | The enabled services (Electrician, Plumber, AC technician, Cleaner, Painter) |
+| GET | `/providers` | anyone | Published profiles only. Filters: `category`, `state`, `area`, `maxPriceKobo`, `available=true`, `q`; `sort` = `recommended`, `price_asc`, `price_desc`, `experience`, `newest`; `page`, `size` (max 50) |
+| GET | `/providers/{id}` | anyone | One published profile, or `404` (unpublished profiles look exactly like missing ones) |
+| GET | `/me/provider` | logged in | Your own profile with owner fields (phone), or `404` |
+| POST | `/providers` | logged in | `201`; creates your profile, unpublished. One per account (`409 PROFILE_EXISTS`) |
+| PATCH | `/providers/{id}` | owner | Changes only the fields you send; anyone else gets `403` |
+| POST | `/providers/{id}/publication` | owner | `{ "published": true }` shows the profile in search |
+| PUT | `/admin/providers/{id}/verification` | ADMIN | `{ "idChecked", "guarantorChecked", "referencesChecked", "note" }` |
+| POST | `/work-images` | logged in | multipart field `file`; JPG, PNG or WebP up to 5 MB (checked by content, not by name); `201 { id }` |
+| GET | `/work-images/{id}` | owner, or anyone once on a published profile | the image bytes |
+| DELETE | `/work-images/{id}` | owner | `204` |
+
+Rules worth knowing:
+- **Money is in kobo** (`priceKobo`, a whole number; ₦1 = 100 kobo), so there are no rounding errors.
+- **Public profiles never contain a phone number, email, owner id or social links.** Bios and service text that contain contact details are rejected (`VALIDATION_FAILED`), so artisans can't go around the connection fee.
+- **Verification is admin-only.** It is not part of the create/update body at all, so an artisan cannot mark themselves as checked.
+- **Images** go through the `ImageStorage` interface. `LocalDiskImageStorage` writes to `app.storage.local-dir` (default `./data/uploads`, git-ignored); a Cloudinary or S3 class can replace it later without touching the controllers.
+- **Demo artisans:** with `app.demo-data.enabled=true` (on in the `local` profile, off by default and in tests) the 12 fictional artisans from `src/main/resources/demo/providers.json` are added on startup as published profiles marked `demo`.
+- Categories and demo artisans are exported from the frontend data with `node scripts/export-seed-data.mjs` (run from the project root), so both sides use the same list.
+
 ### Errors
 
 Every error has the same shape (`Content-Type: application/problem+json`):
@@ -107,4 +140,4 @@ Branch on `code`, never on the text. The codes are:
 
 ## Database changes (migrations)
 
-Indexes are created in code on startup, before the server accepts requests. Each change is a numbered class in `src/main/java/ng/servicehub/backend/migration`, e.g. `V001UsersIndexes`. Applied versions are recorded in `schema_migrations`. To change the database, add `V002…` with the next number. Never edit a migration that has already run, and make each one safe to run twice.
+Indexes are created in code on startup, before the server accepts requests. Each change is a numbered class in `src/main/java/ng/servicehub/backend/migration`, e.g. `V001UsersIndexes`. Applied versions are recorded in `schema_migrations`. Current migrations: `V001` users indexes, `V002` removes the old TECHNICIAN role, `V003` provider/catalog/work-image indexes, `V004` seeds categories. To change the database, add `V005…` with the next number. Never edit a migration that has already run, and make each one safe to run twice.

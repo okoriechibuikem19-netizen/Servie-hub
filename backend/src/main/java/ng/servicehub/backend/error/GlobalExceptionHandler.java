@@ -16,6 +16,11 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 /** Turns exceptions thrown inside controllers into the shared {@link ApiError} JSON. */
 @RestControllerAdvice
@@ -43,6 +48,21 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(HttpMessageNotReadableException.class)
 	ResponseEntity<ApiError> handleUnreadable(HttpServletRequest request) {
 		return respond(ErrorCode.MALFORMED_REQUEST, "Send a valid JSON body.", request, List.of());
+	}
+
+	@ExceptionHandler(MaxUploadSizeExceededException.class)
+	ResponseEntity<ApiError> handleTooLarge(HttpServletRequest request) {
+		return respond(ErrorCode.VALIDATION_FAILED, "Check the highlighted fields.", request, List.of(new ApiError.FieldProblem("file", "Each image must be 5 MB or smaller.")));
+	}
+
+	@ExceptionHandler({ MissingServletRequestPartException.class, MultipartException.class })
+	ResponseEntity<ApiError> handleMultipart(HttpServletRequest request) {
+		return respond(ErrorCode.VALIDATION_FAILED, "Check the highlighted fields.", request, List.of(new ApiError.FieldProblem("file", "Choose an image to upload.")));
+	}
+
+	@ExceptionHandler({ MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class })
+	ResponseEntity<ApiError> handleBadParameter(Exception ex, HttpServletRequest request) {
+		return respond(ErrorCode.MALFORMED_REQUEST, "One of the search or URL parameters is not valid.", request, List.of());
 	}
 
 	@ExceptionHandler(HttpMediaTypeNotSupportedException.class)

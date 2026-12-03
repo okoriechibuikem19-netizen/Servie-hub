@@ -18,7 +18,7 @@ Service Hub by Origin Labs is an existing React/Vite marketplace prototype for l
 
 ## Real backend auth (VITE_USE_MOCK=false)
 
-Register, login, refresh and logout can use the Spring Boot backend instead of browser storage. Everything else (requests, payments, chat) is still mock data, kept per backend user ID.
+Register, login, refresh and logout, plus artisan search, profiles, onboarding and work photos, can use the Spring Boot backend instead of browser storage. Requests, payments and chat are still mock data (stage 3), kept per backend user ID.
 
 | Mode | How | Accounts |
 |---|---|---|
@@ -31,7 +31,7 @@ Run it on Windows (PowerShell), each in its own terminal:
 cd backend; docker compose up -d
 ```
 ```powershell
-cd backend; .mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
+cd backend; .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
 ```
 ```powershell
 $env:VITE_USE_MOCK="false"; npm run dev -- --host 127.0.0.1

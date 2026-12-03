@@ -1,4 +1,7 @@
-import { getCurrentUser, requireCurrentUser } from './auth.js'
+import { getCurrentUser, requireCurrentUser, USE_MOCK } from './auth.js'
+// Real API for artisan profiles, search and work images (VITE_USE_MOCK=false).
+// Requests, payments and chat below are still mock until stage 3.
+import * as remote from './providerApi.js'
 import { states } from '../data/locations.js'
 import { demoBookings, demoProviders } from '../data/demoData.js'
 import { getRequestFields, categoryGroupFor } from '../data/categories.js'
@@ -25,6 +28,8 @@ function readCustomProviders() {
 }
 
 function allProviders() {
+  // API mode: providers come from the server and are cached by providerApi.js.
+  if (!USE_MOCK) return [...remote.cache.values()]
   const saved = readCustomProviders()
   const savedById = new Map(saved.map((provider) => [provider.id, provider]))
   const seeds = seedProviders().map((provider) => ({ ...provider, ...savedById.get(provider.id), services: savedById.get(provider.id)?.services || provider.services }))
@@ -91,6 +96,7 @@ function sorted(providers, sort) {
 }
 
 export async function getProviders(filters = {}) {
+  if (!USE_MOCK) return remote.searchProviders(filters)
   let providers = allProviders().filter((provider) => provider.published !== false || (filters.includeUnpublished && provider.ownerAccountId === getCurrentUser()?.id)).map(publicProvider)
   // Public search only lists providers offering at least one enabled category.
   // Profiles in disabled categories are kept (direct links, owner workspace, history).
@@ -108,12 +114,14 @@ export async function getProviders(filters = {}) {
   return delay(sorted(providers, filters.sort))
 }
 export async function getProvider(id, { includeUnpublished = false } = {}) {
+  if (!USE_MOCK) return remote.getProvider(id, { includeUnpublished })
   const provider = allProviders().find((item) => item.id === id && (item.published !== false || (includeUnpublished && item.ownerAccountId === getCurrentUser()?.id)))
   return delay(provider ? publicProvider(provider) : null)
 }
 
 export async function createProvider(profile) {
   const account = requireCurrentUser()
+  if (!USE_MOCK) return remote.createProvider(profile)
   if (allProviders().some((item) => item.ownerAccountId === account.id)) throw new Error('You already have a provider profile. Edit it in your workspace.')
   profile = { ...profile, fullName: account.fullName, email: account.email }
   if (!profile.fullName?.trim() || !profile.email?.trim() || !profile.phone?.trim() || !profile.category || !profile.introduction?.trim() || !profile.baseArea || !profile.services?.length) {
@@ -161,6 +169,7 @@ export async function createProvider(profile) {
 }
 
 export async function updateProvider(id, changes) {
+  if (!USE_MOCK) { requireCurrentUser(); return remote.updateProvider(id, changes) }
   requireOwnedProvider(id)
   const providers = readCustomProviders()
   const index = providers.findIndex((provider) => provider.id === id)
@@ -190,11 +199,13 @@ export async function updateProvider(id, changes) {
 }
 
 export async function publishProvider(id, published = true) {
+  if (!USE_MOCK) { requireCurrentUser(); return remote.publishProvider(id, published) }
   return updateProvider(id, { published })
 }
 
 export async function getOwnedProvider() {
   const account = requireCurrentUser()
+  if (!USE_MOCK) return remote.getOwnedProvider()
   return delay(allProviders().find((item) => item.ownerAccountId === account.id) || null)
 }
 function requireOwnedProvider(id) {
@@ -206,6 +217,7 @@ function requireOwnedProvider(id) {
 
 export async function getDemoProviders() {
   requireCurrentUser()
+  if (!USE_MOCK) return remote.getDemoProviders()
   return delay(seedProviders().map(publicProvider))
 }
 export function selectDemoProvider(providerId) {
@@ -231,6 +243,7 @@ export async function saveWorkImage(file) {
   const account = requireCurrentUser()
   if (!file || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Choose a JPG, PNG or WebP image.')
   if (file.size > 5 * 1024 * 1024) throw new Error('Each image must be 5 MB or smaller.')
+  if (!USE_MOCK) return remote.saveWorkImage(file)
   const id = `work-${crypto.randomUUID()}`
   await imageTransaction('readwrite', (store, resolve, reject) => {
     const request = store.put(file, id)
@@ -243,6 +256,7 @@ export async function saveWorkImage(file) {
 }
 
 export async function getWorkImageUrl(id) {
+  if (!USE_MOCK) return remote.workImageUrl(id)
   try {
     const owners = JSON.parse(window.localStorage.getItem('service-hub-image-owners-v1') || '{}')
     const publiclyListed = allProviders().some((provider) => provider.published !== false && provider.work?.some((item) => item.imageId === id))
@@ -263,6 +277,7 @@ export async function getWorkImageUrl(id) {
 
 export async function deleteWorkImage(id) {
   const account = requireCurrentUser()
+  if (!USE_MOCK) return remote.deleteWorkImage(id)
   const owners = JSON.parse(window.localStorage.getItem('service-hub-image-owners-v1') || '{}')
   if (owners[id] !== account.id) throw new Error('This work image belongs to another account.')
   await imageTransaction('readwrite', (store, resolve, reject) => {
@@ -281,6 +296,7 @@ export function releaseWorkImageUrl(url) {
 
 export async function createBooking(payload) {
   const account = requireCurrentUser()
+  if (!USE_MOCK) await remote.ensureCached([payload.providerId])
   const provider = allProviders().find((item) => item.id === payload.providerId && item.published !== false)
   if (!provider) throw new Error('This provider is no longer available.')
   if (!payload.customerName?.trim() || !/^\+?[0-9\s()-]{8,18}$/.test(payload.phone?.trim() || '')) throw new Error('Enter your name and a valid phone number.')
@@ -379,16 +395,19 @@ function providerView(item) {
 }
 export async function getBookings({ customerId = getCustomerId() } = {}) {
   if (customerId !== getCustomerId()) throw new Error('This request belongs to another customer.')
+  if (!USE_MOCK) await remote.ensureCached(readBookings().map((item) => item.providerId))
   return delay(readBookings().map(normalizeRequest).filter((item) => item.customerId === customerId).map(customerView))
 }
 export async function getBooking(id, { customerId = getCustomerId() } = {}) {
   requireCurrentUser()
   const found = readBookings().find((item) => item.id === id)
+  if (!USE_MOCK && found) await remote.ensureCached([found.providerId])
   if (!found) return delay(null)
   const item = normalizeRequest(found); authorize(item, { role: 'customer', customerId })
   return delay(customerView(item))
 }
 export async function getProviderRequests(providerId) {
+  if (!USE_MOCK) await remote.ensureCached([providerId])
   const demo = requireRequestProvider(providerId)
   const accountId = getCustomerId()
   return delay(readBookings().map(normalizeRequest).filter((item) => item.providerId === providerId && (!demo || demoRequestVisible(item, accountId))).map(providerView))

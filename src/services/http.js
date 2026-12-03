@@ -35,7 +35,9 @@ async function loadCsrfToken() {
 
 async function send(method, path, body) {
   const headers = { Accept: 'application/json' }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData
+  // For FormData the browser sets the multipart Content-Type (with boundary) itself.
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
   const unsafe = !['GET', 'HEAD', 'OPTIONS'].includes(method)
   if (unsafe) {
     const token = csrf || await loadCsrfToken()
@@ -43,7 +45,7 @@ async function send(method, path, body) {
   }
   let response
   try {
-    response = await fetch(API_BASE + path, { method, headers, credentials: 'include', body: body === undefined ? undefined : JSON.stringify(body) })
+    response = await fetch(API_BASE + path, { method, headers, credentials: 'include', body: body === undefined ? undefined : isForm ? body : JSON.stringify(body) })
   } catch {
     throw new HttpError(0, null, 'Cannot reach Service Hub. Check your internet connection and try again.')
   }
@@ -61,4 +63,12 @@ async function send(method, path, body) {
 export const http = {
   get: (path) => send('GET', path),
   post: (path, body) => send('POST', path, body ?? {}),
+  patch: (path, body) => send('PATCH', path, body ?? {}),
+  put: (path, body) => send('PUT', path, body ?? {}),
+  delete: (path) => send('DELETE', path),
+  /** multipart/form-data upload, e.g. a work image in the "file" field */
+  upload: (path, formData) => send('POST', path, formData),
 }
+
+/** Same-origin URL for a GET the browser loads itself (e.g. an <img> src). */
+export const apiUrl = (path) => API_BASE + path

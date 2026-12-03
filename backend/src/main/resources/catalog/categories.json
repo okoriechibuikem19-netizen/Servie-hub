@@ -1,0 +1,138 @@
+[
+  {
+    "slug": "electrician",
+    "name": "Electrician",
+    "groupId": "home-repairs",
+    "groupLabel": "Home & Repairs",
+    "enabled": true,
+    "sortOrder": 1
+  },
+  {
+    "slug": "plumber",
+    "name": "Plumber",
+    "groupId": "home-repairs",
+    "groupLabel": "Home & Repairs",
+    "enabled": true,
+    "sortOrder": 2
+  },
+  {
+    "slug": "cleaner",
+    "name": "Cleaner",
+    "groupId": "home-repairs",
+    "groupLabel": "Home & Repairs",
+    "enabled": true,
+    "sortOrder": 3
+  },
+  {
+    "slug": "carpenter",
+    "name": "Carpenter",
+    "groupId": "home-repairs",
+    "groupLabel": "Home & Repairs",
+    "enabled": false,
+    "sortOrder": 4
+  },
+  {
+    "slug": "ac-technician",
+    "name": "AC technician",
+    "groupId": "home-repairs",
+    "groupLabel": "Home & Repairs",
+    "enabled": true,
+    "sortOrder": 5
+  },
+  {
+    "slug": "painter",
+    "name": "Painter",
+    "groupId": "home-repairs",
+    "groupLabel": "Home & Repairs",
+    "enabled": true,
+    "sortOrder": 6
+  },
+  {
+    "slug": "maths-tutor",
+    "name": "Maths tutor",
+    "groupId": "learning",
+    "groupLabel": "Learning",
+    "enabled": false,
+    "sortOrder": 7
+  },
+  {
+    "slug": "english-tutor",
+    "name": "English tutor",
+    "groupId": "learning",
+    "groupLabel": "Learning",
+    "enabled": false,
+    "sortOrder": 8
+  },
+  {
+    "slug": "coding-tutor",
+    "name": "Coding tutor",
+    "groupId": "learning",
+    "groupLabel": "Learning",
+    "enabled": false,
+    "sortOrder": 9
+  },
+  {
+    "slug": "caterer",
+    "name": "Caterer",
+    "groupId": "food-events",
+    "groupLabel": "Food & Events",
+    "enabled": false,
+    "sortOrder": 10
+  },
+  {
+    "slug": "baker",
+    "name": "Baker",
+    "groupId": "food-events",
+    "groupLabel": "Food & Events",
+    "enabled": false,
+    "sortOrder": 11
+  },
+  {
+    "slug": "event-decorator",
+    "name": "Event decorator",
+    "groupId": "food-events",
+    "groupLabel": "Food & Events",
+    "enabled": false,
+    "sortOrder": 12
+  },
+  {
+    "slug": "photographer",
+    "name": "Photographer",
+    "groupId": "food-events",
+    "groupLabel": "Food & Events",
+    "enabled": false,
+    "sortOrder": 13
+  },
+  {
+    "slug": "makeup-artist",
+    "name": "Makeup artist",
+    "groupId": "personal-care",
+    "groupLabel": "Beauty & Personal Care",
+    "enabled": false,
+    "sortOrder": 14
+  },
+  {
+    "slug": "hairstylist",
+    "name": "Hairstylist",
+    "groupId": "personal-care",
+    "groupLabel": "Beauty & Personal Care",
+    "enabled": false,
+    "sortOrder": 15
+  },
+  {
+    "slug": "barber",
+    "name": "Barber",
+    "groupId": "personal-care",
+    "groupLabel": "Beauty & Personal Care",
+    "enabled": false,
+    "sortOrder": 16
+  },
+  {
+    "slug": "solar-check-up-and-repair",
+    "name": "Solar check-up & repair",
+    "groupId": "solar",
+    "groupLabel": "Solar & Power",
+    "enabled": false,
+    "sortOrder": 17
+  }
+]

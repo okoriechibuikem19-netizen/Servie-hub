@@ -42,3 +42,6 @@ backend/*.iml
 **/.env
 **/.env.*
 !**/.env.example
+
+# Uploaded work images when the backend runs locally
+backend/data/

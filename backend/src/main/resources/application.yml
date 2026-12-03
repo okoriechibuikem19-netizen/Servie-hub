@@ -8,6 +8,10 @@ spring:
   mvc:
     problemdetails:
       enabled: false  # we return our own ApiError JSON everywhere
+  servlet:
+    multipart:
+      max-file-size: 5MB      # one work image
+      max-request-size: 6MB
 
 server:
   port: ${PORT:8080}
@@ -21,6 +25,14 @@ server:
 app:
   security:
     cookie-secure: ${COOKIE_SECURE:true}
+  storage:
+    # Where uploaded work images are saved (local disk). Swap the ImageStorage
+    # implementation for Cloudinary/S3 in production.
+    local-dir: ${UPLOAD_DIR:./data/uploads}
+  demo-data:
+    # Adds the 12 fictional demo artisans (src/main/resources/demo/providers.json).
+    # Never enable in production.
+    enabled: false
   login-rate-limit:
     max-failures-per-email: 5
     max-attempts-per-ip: 30
@@ -44,3 +56,5 @@ spring:
 app:
   security:
     cookie-secure: false
+  demo-data:
+    enabled: true

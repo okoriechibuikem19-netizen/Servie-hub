@@ -1,0 +1,488 @@
+[
+  {
+    "id": "p-emeka",
+    "displayName": "Emeka Nwosu",
+    "primaryCategory": "Electrician",
+    "categories": [
+      "Electrician"
+    ],
+    "bio": "House wiring, sockets and tripping breakers. Explains the fault before touching anything.",
+    "experienceYears": 9,
+    "state": "Lagos",
+    "baseArea": "Yaba",
+    "serviceAreas": [
+      "Yaba",
+      "Akoka",
+      "Surulere",
+      "Ebute Metta"
+    ],
+    "availability": "Available today",
+    "services": [
+      {
+        "id": "emeka-fault",
+        "category": "Electrician",
+        "name": "Fault finding visit",
+        "description": "Trace a tripping breaker, dead socket or flickering lights.",
+        "pricingType": "fixed",
+        "priceKobo": 800000,
+        "details": {
+          "specialism": "fault finding, sockets"
+        }
+      },
+      {
+        "id": "emeka-socket",
+        "category": "Electrician",
+        "name": "Socket or switch replacement",
+        "description": "Replace a faulty socket or switch; part priced separately.",
+        "pricingType": "starting",
+        "priceKobo": 500000,
+        "details": {}
+      },
+      {
+        "id": "emeka-rewire",
+        "category": "Electrician",
+        "name": "House rewiring",
+        "description": "Full or partial rewiring after an inspection.",
+        "pricingType": "quote",
+        "priceKobo": null,
+        "details": {}
+      }
+    ]
+  },
+  {
+    "id": "p-ibrahim",
+    "displayName": "Ibrahim Lawal",
+    "primaryCategory": "Electrician",
+    "categories": [
+      "Electrician"
+    ],
+    "bio": "Changeover switches, distribution boards and safe earthing for homes and small shops.",
+    "experienceYears": 12,
+    "state": "Lagos",
+    "baseArea": "Ikeja",
+    "serviceAreas": [
+      "Ikeja",
+      "Ikeja GRA",
+      "Ojodu",
+      "Maryland"
+    ],
+    "availability": "Available this week",
+    "services": [
+      {
+        "id": "ibrahim-fault",
+        "category": "Electrician",
+        "name": "Fault finding visit",
+        "description": "Find out why power keeps tripping or a room has no light.",
+        "pricingType": "fixed",
+        "priceKobo": 1000000,
+        "details": {
+          "specialism": "changeover switches, earthing"
+        }
+      },
+      {
+        "id": "ibrahim-changeover",
+        "category": "Electrician",
+        "name": "Changeover switch installation",
+        "description": "Install a changeover for generator and NEPA supply.",
+        "pricingType": "starting",
+        "priceKobo": 1500000,
+        "details": {}
+      },
+      {
+        "id": "ibrahim-lights",
+        "category": "Electrician",
+        "name": "Light fitting installation",
+        "description": "Fix ceiling or wall lights; fittings supplied by you.",
+        "pricingType": "starting",
+        "priceKobo": 600000,
+        "details": {}
+      }
+    ]
+  },
+  {
+    "id": "p-tunde",
+    "displayName": "Tunde Bakare",
+    "primaryCategory": "Electrician",
+    "categories": [
+      "Electrician"
+    ],
+    "bio": "Estate and apartment electrical work along the Lekki axis, including new fittings.",
+    "experienceYears": 7,
+    "state": "Lagos",
+    "baseArea": "Lekki Phase 1",
+    "serviceAreas": [
+      "Lekki Phase 1",
+      "Victoria Island",
+      "Ajah"
+    ],
+    "availability": "By appointment",
+    "services": [
+      {
+        "id": "tunde-fault",
+        "category": "Electrician",
+        "name": "Fault finding visit",
+        "description": "Diagnose electrical faults in flats and duplexes.",
+        "pricingType": "fixed",
+        "priceKobo": 1200000,
+        "details": {}
+      },
+      {
+        "id": "tunde-fittings",
+        "category": "Electrician",
+        "name": "New fittings and points",
+        "description": "Add sockets, lights or an AC point.",
+        "pricingType": "quote",
+        "priceKobo": null,
+        "details": {}
+      }
+    ]
+  },
+  {
+    "id": "p-segun",
+    "displayName": "Segun Adeyemi",
+    "primaryCategory": "Plumber",
+    "categories": [
+      "Plumber"
+    ],
+    "bio": "Leaks, blocked drains and bathroom fittings. Brings basic parts on the first visit.",
+    "experienceYears": 11,
+    "state": "Lagos",
+    "baseArea": "Surulere",
+    "serviceAreas": [
+      "Surulere",
+      "Yaba",
+      "Mushin"
+    ],
+    "availability": "Available today",
+    "services": [
+      {
+        "id": "segun-leak",
+        "category": "Plumber",
+        "name": "Leak repair",
+        "description": "Find and fix a leaking pipe, tap or tank connection.",
+        "pricingType": "starting",
+        "priceKobo": 700000,
+        "details": {}
+      },
+      {
+        "id": "segun-fittings",
+        "category": "Plumber",
+        "name": "Toilet or tap replacement",
+        "description": "Replace a toilet cistern, tap or shower mixer; part priced separately.",
+        "pricingType": "starting",
+        "priceKobo": 1000000,
+        "details": {}
+      }
+    ]
+  },
+  {
+    "id": "p-musa",
+    "displayName": "Musa Abubakar",
+    "primaryCategory": "Plumber",
+    "categories": [
+      "Plumber"
+    ],
+    "bio": "Water pumps, overhead tanks and low pressure problems for homes and offices.",
+    "experienceYears": 8,
+    "state": "Lagos",
+    "baseArea": "Ikeja",
+    "serviceAreas": [
+      "Ikeja",
+      "Ogba",
+      "Agege",
+      "Maryland"
+    ],
+    "availability": "Available this week",
+    "services": [
+      {
+        "id": "musa-pump",
+        "category": "Plumber",
+        "name": "Water pump repair",
+        "description": "Check and repair a pumping machine that will not lift water.",
+        "pricingType": "quote",
+        "priceKobo": null,
+        "details": {}
+      },
+      {
+        "id": "musa-pressure",
+        "category": "Plumber",
+        "name": "Low water pressure check",
+        "description": "Find blockages or leaks causing weak flow.",
+        "pricingType": "fixed",
+        "priceKobo": 900000,
+        "details": {}
+      }
+    ]
+  },
+  {
+    "id": "p-chinedu",
+    "displayName": "Chinedu Okeke",
+    "primaryCategory": "Plumber",
+    "categories": [
+      "Plumber"
+    ],
+    "bio": "New bathroom and kitchen plumbing in estates around Ajah and Sangotedo.",
+    "experienceYears": 6,
+    "state": "Lagos",
+    "baseArea": "Ajah",
+    "serviceAreas": [
+      "Ajah",
+      "Sangotedo",
+      "Abraham Adesanya"
+    ],
+    "availability": "By appointment",
+    "services": [
+      {
+        "id": "chinedu-bath",
+        "category": "Plumber",
+        "name": "Bathroom plumbing installation",
+        "description": "Pipework for a new or renovated bathroom.",
+        "pricingType": "quote",
+        "priceKobo": null,
+        "details": {}
+      },
+      {
+        "id": "chinedu-leak",
+        "category": "Plumber",
+        "name": "Leak repair",
+        "description": "Fix leaks under sinks and behind tiles.",
+        "pricingType": "starting",
+        "priceKobo": 800000,
+        "details": {}
+      }
+    ]
+  },
+  {
+    "id": "p-kelechi",
+    "displayName": "Kelechi Eze",
+    "primaryCategory": "AC technician",
+    "categories": [
+      "AC technician"
+    ],
+    "bio": "Split and window units: servicing, gas refills and units that blow warm air.",
+    "experienceYears": 10,
+    "state": "Lagos",
+    "baseArea": "Ikeja GRA",
+    "serviceAreas": [
+      "Ikeja GRA",
+      "Ikeja",
+      "Magodo",
+      "Ojodu"
+    ],
+    "availability": "Available today",
+    "services": [
+      {
+        "id": "kelechi-service",
+        "category": "AC technician",
+        "name": "AC servicing (split unit)",
+        "description": "Clean filters, coils and drain line; check the gas level.",
+        "pricingType": "starting",
+        "priceKobo": 1200000,
+        "details": {}
+      },
+      {
+        "id": "kelechi-gas",
+        "category": "AC technician",
+        "name": "Gas refill",
+        "description": "Find the leak first, then refill; gas priced by type.",
+        "pricingType": "starting",
+        "priceKobo": 1800000,
+        "details": {}
+      }
+    ]
+  },
+  {
+    "id": "p-dapo",
+    "displayName": "Dapo Olaniyan",
+    "primaryCategory": "AC technician",
+    "categories": [
+      "AC technician"
+    ],
+    "bio": "Office and apartment air conditioning on the Island, including new installations.",
+    "experienceYears": 9,
+    "state": "Lagos",
+    "baseArea": "Victoria Island",
+    "serviceAreas": [
+      "Victoria Island",
+      "Ikoyi",
+      "Lekki Phase 1"
+    ],
+    "availability": "Available this week",
+    "services": [
+      {
+        "id": "dapo-service",
+        "category": "AC technician",
+        "name": "AC servicing (split unit)",
+        "description": "Full service for one indoor and outdoor unit.",
+        "pricingType": "starting",
+        "priceKobo": 1500000,
+        "details": {}
+      },
+      {
+        "id": "dapo-install",
+        "category": "AC technician",
+        "name": "AC installation",
+        "description": "Mount a new split unit, including piping and drainage.",
+        "pricingType": "quote",
+        "priceKobo": null,
+        "details": {}
+      }
+    ]
+  },
+  {
+    "id": "p-funke",
+    "displayName": "Funke Akinola",
+    "primaryCategory": "Cleaner",
+    "categories": [
+      "Cleaner"
+    ],
+    "bio": "Deep cleans for move-ins, move-outs and after renovations. Brings her own supplies.",
+    "experienceYears": 6,
+    "state": "Lagos",
+    "baseArea": "Ikeja",
+    "serviceAreas": [
+      "Ikeja",
+      "Maryland",
+      "Gbagada"
+    ],
+    "availability": "Available this week",
+    "services": [
+      {
+        "id": "funke-deep",
+        "category": "Cleaner",
+        "name": "One-bedroom deep clean",
+        "description": "Kitchen, bathroom, floors and windows, inside only.",
+        "pricingType": "starting",
+        "priceKobo": 2000000,
+        "details": {}
+      },
+      {
+        "id": "funke-post",
+        "category": "Cleaner",
+        "name": "Post-construction clean",
+        "description": "Remove dust, paint spots and debris after building work.",
+        "pricingType": "quote",
+        "priceKobo": null,
+        "details": {}
+      }
+    ]
+  },
+  {
+    "id": "p-blessing",
+    "displayName": "Blessing Okon",
+    "primaryCategory": "Cleaner",
+    "categories": [
+      "Cleaner"
+    ],
+    "bio": "Regular home cleaning for busy families and students around Yaba and Akoka.",
+    "experienceYears": 4,
+    "state": "Lagos",
+    "baseArea": "Akoka",
+    "serviceAreas": [
+      "Akoka",
+      "Yaba",
+      "Bariga"
+    ],
+    "availability": "Available today",
+    "services": [
+      {
+        "id": "blessing-weekly",
+        "category": "Cleaner",
+        "name": "Regular home clean",
+        "description": "Weekly or fortnightly clean of a flat up to three bedrooms.",
+        "pricingType": "starting",
+        "priceKobo": 1500000,
+        "details": {}
+      },
+      {
+        "id": "blessing-deep",
+        "category": "Cleaner",
+        "name": "Deep clean",
+        "description": "Thorough clean including cupboards and appliances.",
+        "pricingType": "starting",
+        "priceKobo": 2500000,
+        "details": {}
+      }
+    ]
+  },
+  {
+    "id": "p-bisola",
+    "displayName": "Bisola Ogunleye",
+    "primaryCategory": "Painter",
+    "categories": [
+      "Painter"
+    ],
+    "bio": "Interior painting with careful preparation: patching, sanding and clean edges.",
+    "experienceYears": 8,
+    "state": "Lagos",
+    "baseArea": "Surulere",
+    "serviceAreas": [
+      "Surulere",
+      "Yaba",
+      "Ebute Metta"
+    ],
+    "availability": "Available this week",
+    "services": [
+      {
+        "id": "bisola-room",
+        "category": "Painter",
+        "name": "Room painting (labour)",
+        "description": "Paint walls and ceiling of one room; paint bought separately.",
+        "pricingType": "starting",
+        "priceKobo": 3500000,
+        "details": {
+          "specialism": "interiors"
+        }
+      },
+      {
+        "id": "bisola-touchup",
+        "category": "Painter",
+        "name": "Touch-up and patching",
+        "description": "Fill cracks and repaint marked areas.",
+        "pricingType": "starting",
+        "priceKobo": 1500000,
+        "details": {}
+      }
+    ]
+  },
+  {
+    "id": "p-yusuf",
+    "displayName": "Yusuf Bello",
+    "primaryCategory": "Painter",
+    "categories": [
+      "Painter"
+    ],
+    "bio": "Exterior and fence painting, including weather-resistant finishes for the rainy season.",
+    "experienceYears": 13,
+    "state": "Lagos",
+    "baseArea": "Gbagada",
+    "serviceAreas": [
+      "Gbagada",
+      "Ikeja",
+      "Ogudu"
+    ],
+    "availability": "By appointment",
+    "services": [
+      {
+        "id": "yusuf-exterior",
+        "category": "Painter",
+        "name": "Exterior painting",
+        "description": "Walls and fence of a bungalow or duplex, after inspection.",
+        "pricingType": "quote",
+        "priceKobo": null,
+        "details": {
+          "specialism": "exteriors"
+        }
+      },
+      {
+        "id": "yusuf-room",
+        "category": "Painter",
+        "name": "Room painting (labour)",
+        "description": "Interior walls of one room.",
+        "pricingType": "starting",
+        "priceKobo": 3000000,
+        "details": {}
+      }
+    ]
+  }
+]

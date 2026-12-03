@@ -70,17 +70,54 @@ public class ApiClient {
 	}
 
 	public Result post(String path, Object body) {
+		return withBody("POST", path, body);
+	}
+
+	public Result patch(String path, Object body) {
+		return withBody("PATCH", path, body);
+	}
+
+	public Result put(String path, Object body) {
+		return withBody("PUT", path, body);
+	}
+
+	public Result delete(String path) {
+		return send(csrf(HttpRequest.newBuilder(URI.create(baseUrl + path)).DELETE()), path);
+	}
+
+	/** multipart/form-data upload of one file in the "file" field. */
+	public Result upload(String path, String filename, String contentType, byte[] bytes) {
+		String boundary = "----test" + System.nanoTime();
+		String crlf = "\r\n";
+		byte[] head = ("--" + boundary + crlf + "Content-Disposition: form-data; name=\"file\"; filename=\"" + filename + "\"" + crlf
+				+ "Content-Type: " + contentType + crlf + crlf).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+		byte[] tail = (crlf + "--" + boundary + "--" + crlf).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+		byte[] body = new byte[head.length + bytes.length + tail.length];
+		System.arraycopy(head, 0, body, 0, head.length);
+		System.arraycopy(bytes, 0, body, head.length, bytes.length);
+		System.arraycopy(tail, 0, body, head.length + bytes.length, tail.length);
+		HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(baseUrl + path))
+				.header("Content-Type", "multipart/form-data; boundary=" + boundary)
+				.POST(HttpRequest.BodyPublishers.ofByteArray(body));
+		return send(csrf(builder), path);
+	}
+
+	private Result withBody(String method, String path, Object body) {
 		String payload = body == null ? "" : json.writeValueAsString(body);
 		HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(baseUrl + path))
 				.header("Content-Type", "application/json")
-				.POST(HttpRequest.BodyPublishers.ofString(payload));
+				.method(method, HttpRequest.BodyPublishers.ofString(payload));
+		return send(csrf(builder), path);
+	}
+
+	private HttpRequest.Builder csrf(HttpRequest.Builder builder) {
 		if (csrfHeaderOverride != null) {
 			builder.header("X-XSRF-TOKEN", csrfHeaderOverride);
 		}
 		else if (sendCsrfHeader && cookies.containsKey("XSRF-TOKEN")) {
 			builder.header("X-XSRF-TOKEN", cookies.get("XSRF-TOKEN"));
 		}
-		return send(builder, path);
+		return builder;
 	}
 
 	/** Fetches a CSRF token the way the frontend does on start-up. */
@@ -111,7 +148,10 @@ public class ApiClient {
 				if (expired) cookies.remove(name);
 				else cookies.put(name, value);
 			}
-			Map<String, Object> body = response.body().isBlank() ? Map.of() : json.readValue(response.body(), Map.class);
+			boolean isJson = response.headers().firstValue("Content-Type").orElse("").contains("json");
+			// Only JSON objects go into json(); arrays (e.g. /categories) are read from raw().body().
+			boolean isObject = isJson && response.body().stripLeading().startsWith("{");
+			Map<String, Object> body = isObject ? json.readValue(response.body(), Map.class) : Map.of();
 			return new Result(response.statusCode(), body, response);
 		}
 		catch (IOException | InterruptedException ex) {
