@@ -173,3 +173,21 @@ export async function sendMessage(requestId, text, clientMessageId = crypto.rand
 export async function setJobStatus(requestId, status) {
   return http.patch(`/requests/${encodeURIComponent(requestId)}/job-status`, { status })
 }
+
+// ----- support, refunds and contact (stage 6) ----------------------------------
+
+/** The paid customer asks for a review ("the artisan never engaged"). */
+export async function openSupport(requestId, reason) {
+  return http.post(`/requests/${encodeURIComponent(requestId)}/support`, { reason })
+}
+
+/** Contact us: the server stores it first, then emails the support team. */
+export async function submitContact(values) {
+  return http.post('/contact', { name: values.name, email: values.email, message: values.message, requestId: values.requestId || null, website: values.website || '' })
+}
+
+// Staff only (the server answers 403 to everyone else).
+export const getSupportQueue = () => http.get('/admin/support')
+export const decideCase = (caseId, decision, note) => http.post(`/admin/support/${encodeURIComponent(caseId)}/decision`, { decision, note })
+export const refundOrder = (orderId) => http.post(`/admin/orders/${encodeURIComponent(orderId)}/refund`)
+export const checkRefund = (orderId) => http.post(`/admin/orders/${encodeURIComponent(orderId)}/refund/check`)

@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import ng.servicehub.backend.audit.AuditLog;
 import ng.servicehub.backend.conversation.ConnectionAccess.Participant;
 import ng.servicehub.backend.error.ApiException;
 import ng.servicehub.backend.error.ErrorCode;
@@ -46,12 +47,14 @@ public class ConversationService {
 	private final MongoTemplate mongo;
 	private final ConnectionAccess access;
 	private final Notifications notifications;
+	private final AuditLog audit;
 	private final Clock clock;
 
-	public ConversationService(MongoTemplate mongo, ConnectionAccess access, Notifications notifications, Clock clock) {
+	public ConversationService(MongoTemplate mongo, ConnectionAccess access, Notifications notifications, AuditLog audit, Clock clock) {
 		this.mongo = mongo;
 		this.access = access;
 		this.notifications = notifications;
+		this.audit = audit;
 		this.clock = clock;
 	}
 
@@ -65,6 +68,8 @@ public class ConversationService {
 
 	public Contact contact(String requestId, String accountId) {
 		Participant p = access.require(requestId, accountId);
+		// Who looked at whose contact details (ids only).
+		audit.record(accountId, "contact.viewed", "request", requestId, Map.of("as", p.roleName()));
 		if (p.isProvider()) {
 			// The only place an artisan's call reads the customer's private details, after payment.
 			RequestPrivateDetails customer = mongo.findById(requestId, RequestPrivateDetails.class);

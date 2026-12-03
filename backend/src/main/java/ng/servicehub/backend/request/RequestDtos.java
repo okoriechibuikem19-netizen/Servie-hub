@@ -40,7 +40,8 @@ public final class RequestDtos {
 
 	/** True once the connection fee is confirmed by the server (stage 4). Contacts and chat come in stage 5. */
 	static boolean connected(ServiceRequest r) {
-		return "confirmed".equals(r.connectionState());
+		// After a verified refund the chat and contacts are closed (stage 6).
+		return "confirmed".equals(r.connectionState()) && !"refunded".equals(r.status());
 	}
 
 	public record ProviderResponse(@NotBlank @Pattern(regexp = "available|declined", message = "Choose available or declined.") String response) {

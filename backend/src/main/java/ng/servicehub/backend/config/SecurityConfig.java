@@ -104,6 +104,8 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.GET, "/api/v1/categories", "/api/v1/providers", "/api/v1/providers/*", "/api/v1/work-images/*", "/api/v1/connection-fee").permitAll()
 				// Payment provider webhooks: no session; the signature is checked instead (PaymentController).
 				.requestMatchers(HttpMethod.POST, "/api/v1/payments/webhook").permitAll()
+				// Contact us: anyone (CSRF still applies; rate-limited in ContactController).
+				.requestMatchers(HttpMethod.POST, "/api/v1/contact").permitAll()
 				.requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
 				.requestMatchers("/error").permitAll()
 				.anyRequest().authenticated())

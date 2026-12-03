@@ -50,6 +50,9 @@ app:
     from: ${MAIL_FROM:Service Hub <no-reply@servicehub.local>}
   notifications:
     poll-interval: 5s   # how often queued notifications are sent
+  support:
+    # Support reviews and Contact us messages are emailed here.
+    email: ${SUPPORT_EMAIL:support@servicehub.local}
 
 payments:
   # simulated (default): demo gateway inside the app, no money moves, no keys needed.

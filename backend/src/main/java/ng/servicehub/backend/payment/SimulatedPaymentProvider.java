@@ -35,7 +35,7 @@ public class SimulatedPaymentProvider implements PaymentProvider {
 	/** The simulated gateway's own record of a charge. */
 	@Document("simulated_charges")
 	public record SimulatedCharge(@Id String reference, long amountKobo, String currency, String outcome, String transactionId,
-			Instant createdAt, Instant completedAt) {
+			Instant createdAt, Instant completedAt, String refundReference, String refundStatus, int refundCount, String refundBehaviour) {
 		public static final String PENDING = "pending";
 		public static final String SUCCESS = "success";
 		public static final String FAILED = "failed";
@@ -64,7 +64,7 @@ public class SimulatedPaymentProvider implements PaymentProvider {
 	@Override
 	public CheckoutSession createCheckout(CheckoutRequest request) {
 		mongo.insert(new SimulatedCharge(request.reference(), request.amountKobo(), request.currency(), SimulatedCharge.PENDING,
-				"SIM-" + UUID.randomUUID(), clock.instant(), null));
+				"SIM-" + UUID.randomUUID(), clock.instant(), null, null, null, 0, null));
 		return new CheckoutSession(request.reference(), publicUrl + "/demo-checkout/" + request.reference());
 	}
 
@@ -99,8 +99,30 @@ public class SimulatedPaymentProvider implements PaymentProvider {
 		throw new InvalidSignatureException("The simulated gateway does not send webhooks.");
 	}
 
+	/**
+	 * Simulated refund. Like Paystack, the same refund reference twice is one
+	 * refund (refundCount shows how many really happened). Tests can set
+	 * refundBehaviour on the charge to "fail" (gateway error) or "pending".
+	 */
 	@Override
 	public RefundResult refund(RefundRequest request) {
-		return new RefundResult(request.refundReference(), "processed");
+		SimulatedCharge charge = mongo.findOne(Query.query(Criteria.where("transactionId").is(request.transactionId())), SimulatedCharge.class);
+		if (charge == null || !SimulatedCharge.SUCCESS.equals(charge.outcome())) {
+			throw new GatewayException("Simulated gateway: no successful payment to refund", null);
+		}
+		if (request.refundReference().equals(charge.refundReference()) && charge.refundStatus() != null) {
+			return new RefundResult(request.refundReference(), charge.refundStatus()); // same reference: same refund
+		}
+		if ("fail".equals(charge.refundBehaviour())) throw new GatewayException("Simulated refund failure", null);
+		String status = "pending".equals(charge.refundBehaviour()) ? RefundResult.PENDING : RefundResult.PROCESSED;
+		mongo.updateFirst(Query.query(Criteria.where("_id").is(charge.reference())), new Update().set("refundReference", request.refundReference())
+				.set("refundStatus", status).inc("refundCount", 1), SimulatedCharge.class);
+		return new RefundResult(request.refundReference(), status);
+	}
+
+	@Override
+	public RefundResult refundStatus(String refundReference) {
+		SimulatedCharge charge = mongo.findOne(Query.query(Criteria.where("refundReference").is(refundReference)), SimulatedCharge.class);
+		return new RefundResult(refundReference, charge == null || charge.refundStatus() == null ? RefundResult.FAILED : charge.refundStatus());
 	}
 }

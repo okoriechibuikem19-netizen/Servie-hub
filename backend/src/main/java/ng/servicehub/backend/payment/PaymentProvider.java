@@ -37,8 +37,14 @@ public interface PaymentProvider {
 	 */
 	Optional<WebhookEvent> handleWebhook(byte[] rawBody, Map<String, String> headers);
 
-	/** Returns money to the customer (support stage). */
+	/**
+	 * Returns money to the customer. The refundReference is ours and is reused on
+	 * every retry, so the gateway never refunds the same thing twice.
+	 */
 	RefundResult refund(RefundRequest request);
+
+	/** Asks the gateway how a refund is going (for refunds that were still pending). */
+	RefundResult refundStatus(String refundReference);
 
 	// ----- the data that crosses the boundary --------------------------------
 
@@ -78,7 +84,11 @@ public interface PaymentProvider {
 	record RefundRequest(String transactionId, String refundReference, long amountKobo, String reason) {
 	}
 
+	/** status: "processed" (money returned), "failed", or "pending" (still in progress). */
 	record RefundResult(String refundReference, String status) {
+		public static final String PROCESSED = "processed";
+		public static final String FAILED = "failed";
+		public static final String PENDING = "pending";
 	}
 
 	class InvalidSignatureException extends RuntimeException {

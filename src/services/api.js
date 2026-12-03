@@ -10,7 +10,6 @@ import { getRequestFields, categoryGroupFor } from '../data/categories.js'
 import { isCategoryEnabled } from '../data/serviceConfig.js'
 
 import { marketplaceConfig } from '../data/marketplaceConfig.js'
-const notYetOnServer = 'Refunds and support reviews are not on the server yet. Use Contact us for now.'
 const BOOKINGS_KEY = 'service-hub-bookings-v1'
 const PROVIDERS_KEY = 'service-hub-providers-v1'
 const IMAGE_DB = 'service-hub-work-images-v1'
@@ -505,7 +504,7 @@ export async function sendRequestMessage(requestId, actor, text, clientMessageId
   return delay(updated.messages)
 }
 export async function requestConnectionRefund(requestId, reason, { customerId = getCustomerId() } = {}) {
-  if (!USE_MOCK) throw new Error(notYetOnServer)
+  if (!USE_MOCK) { requireCurrentUser(); await requestsRemote.openSupport(requestId, reason); return requestsRemote.getRequest(requestId) }
   if (!feeEnabled()) throw new Error('There is no connection fee to refund. Use Contact us for help with this request.')
   if (String(reason || '').trim().length < 10) throw new Error('Explain what happened in at least 10 characters.')
   const updated = await mutateRequest(requestId, (item) => {
@@ -518,6 +517,7 @@ export async function requestConnectionRefund(requestId, reason, { customerId = 
   return delay(customerView(updated))
 }
 export async function submitContactMessage(values) {
+  if (!USE_MOCK) { const receipt = await requestsRemote.submitContact(values); return { savedLocally: false, received: receipt.received, delivered: receipt.delivered, message: receipt.message } }
   if (!values.name?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email || '') || String(values.message || '').trim().length < 10) throw new Error('Enter your name, a valid email and a message of at least 10 characters.')
   const messages = JSON.parse(window.localStorage.getItem('service-hub-contact-drafts') || '[]')
   window.localStorage.setItem('service-hub-contact-drafts', JSON.stringify([...messages, { name: values.name.trim(), email: values.email.trim(), message: values.message.trim(), requestId: values.requestId || '', createdAt: new Date().toISOString() }]))
@@ -536,3 +536,5 @@ export async function resetDemoData() {
 
 // Stage 4 payment pages (API mode only).
 export const { getDemoCheckout, completeDemoCheckout, verifyPayment } = requestsRemote
+// Stage 6 staff page (API mode only).
+export const { getSupportQueue, decideCase, refundOrder, checkRefund } = requestsRemote

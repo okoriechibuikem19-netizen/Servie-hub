@@ -525,3 +525,11 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 .checkout-summary dd { margin: 0; text-align: right; }
 .checkout-actions { display: grid; gap: 10px; }
 .checkout-shell { max-width: 560px; }
+
+/* Staff support queue (stage 6) */
+.admin-support { display: grid; gap: 18px; }
+.admin-case { display: grid; gap: 8px; margin-bottom: 12px; }
+.admin-case p { margin: 0; }
+.admin-case blockquote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--border); color: var(--text-card); }
+.admin-evidence { color: var(--text-2); font-size: var(--text-sm); }
+.admin-actions { display: flex; gap: 8px; flex-wrap: wrap; }

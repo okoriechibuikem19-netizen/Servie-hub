@@ -58,6 +58,7 @@ export default function RequestConnection({ booking, providerMode = false, onRef
       <p>{booking.status === 'available' ? <><strong>You said you&apos;re available.</strong> The customer&apos;s number, address and the chat open if they pay the {price} connection fee. Replying cost you nothing.</>
         : booking.status === 'declined' ? 'You declined this request.'
         : booking.status === 'cancelled' ? 'The customer cancelled this request.'
+        : booking.status === 'refunded' ? 'The connection fee was refunded to the customer. The chat is closed.'
         : booking.status === 'archived' ? 'Past request kept for your records.'
         : 'Say whether you are free. The customer’s number and address stay private until they connect.'}</p>
       {errorLine}
@@ -74,6 +75,7 @@ export default function RequestConnection({ booking, providerMode = false, onRef
       <p className="pay-note"><Lock size={14} aria-hidden="true" /><span>{fee.demoMode ? 'Payments are simulated for now and will be handled securely by Paystack.' : 'Payment is handled securely by Paystack.'} The fee is not {artisanFirst}&apos;s price; you agree that directly.</span></p>
       {errorLine}
     </section>
+    if (booking.status === 'refunded') return <section className="connection-gate"><p>Connection fee refunded. The chat for this request is closed.</p></section>
     if (booking.status === 'declined') return <section className="reply-card is-muted" aria-label={`Reply from ${artisanName}`}>{head}<p style={{ margin: 0 }}>Declined. {artisanFirst} can&apos;t take this job. No fee is due.</p></section>
     return <section className="connection-gate"><p>{booking.status === 'cancelled' ? 'You cancelled this request. No fee is due.'
       : booking.status === 'archived' ? 'Past request kept for your records.'
@@ -111,8 +113,8 @@ export default function RequestConnection({ booking, providerMode = false, onRef
     </form>
     <p className="chat-note">{USE_MOCK ? 'Prototype: messages are saved in this browser only.' : 'Only you and the other person can read this chat.'}</p>
     {errorLine}
-    {!providerMode && booking.status === 'connected' && fee.enabled && <details className="connection-support" style={{ margin: '0 14px 14px' }}><summary>Artisan not replying? Get support</summary><p className="form-help">Ask for a review of your connection fee. In this demo the request stays in this browser: it has not reached the team, and no refund is issued automatically.</p><form onSubmit={(event) => { event.preventDefault(); act(() => requestConnectionRefund(booking.id, reason)) }}><label className="form-field"><span className="field-label">What happened?</span><textarea value={reason} onChange={(event) => setReason(event.target.value)} minLength={10} maxLength={2000} required placeholder="I connected on Monday and the artisan has not replied." /></label><button className="button button-outline button-small" disabled={busy}>Save support request</button></form><Link className="text-link" to={`/contact?request=${encodeURIComponent(booking.id)}`}>Contact us</Link></details>}
-    {booking.status === 'refund_required' && <div className="notice" style={{ margin: '0 14px 14px' }}>Support review requested. This demo saved it locally; no refund has been processed.</div>}
+    {!providerMode && booking.status === 'connected' && fee.enabled && <details className="connection-support" style={{ margin: '0 14px 14px' }}><summary>Artisan not replying? Get support</summary><p className="form-help">{USE_MOCK ? 'Ask for a review of your connection fee. In this demo the request stays in this browser: it has not reached the team, and no refund is issued automatically.' : 'If the artisan has not engaged since you connected, ask us to review it. Our team checks the chat and replies by email. Your chat stays open while we look. If we refund, the fee goes back to how you paid.'}</p><form onSubmit={(event) => { event.preventDefault(); act(() => requestConnectionRefund(booking.id, reason)) }}><label className="form-field"><span className="field-label">What happened?</span><textarea value={reason} onChange={(event) => setReason(event.target.value)} minLength={10} maxLength={2000} required placeholder="I connected on Monday and the artisan has not replied." /></label><button className="button button-outline button-small" disabled={busy}>Save support request</button></form><Link className="text-link" to={`/contact?request=${encodeURIComponent(booking.id)}`}>Contact us</Link></details>}
+    {booking.status === 'refund_required' && <div className="notice" style={{ margin: '0 14px 14px' }}>{USE_MOCK ? 'Support review requested. This demo saved it locally; no refund has been processed.' : (providerMode ? 'The customer asked our team to review this connection. Keep talking here; we will email you both.' : 'Our team is reviewing this. Your chat stays open. We will email you the outcome. No refund has been made yet.')}</div>}
     {booking.status === 'refunded' && <div className="notice" style={{ margin: '0 14px 14px' }}>Connection fee refunded.</div>}
   </section>
 }

@@ -216,6 +216,46 @@ Only for the pair that paid. Every call checks again (`ConnectionAccess`): you m
 
 The browser checks for new messages every 10 seconds while a chat is open. The other person gets a "New message" email through the outbox, **at most one per conversation per 15 minutes**, without the message text.
 
+## Support reviews, refunds and Contact us (stage 6)
+
+**Policy shown to customers:** if the artisan has not engaged after you paid, ask us to review it. Staff see how many hours have passed since you connected and how many messages the artisan sent. The chat stays open during the review. Staff decide **refund** or **no refund**.
+
+| Method | Path | Who | Result |
+|---|---|---|---|
+| POST | `/requests/{id}/support` | the paid customer | `{ "reason" }` (10–1,000 characters). One review per request (asking again returns it); the request becomes `refund_required` and support is emailed |
+| GET | `/requests/{id}/support` | its customer or artisan | `open`, `resolved_no_refund`, `refund_processing`, `refund_failed` or `refunded` (still readable after the chat closes) |
+| GET | `/admin/support` | ADMIN | Reviews with evidence, plus payments that arrived after a cancellation |
+| POST | `/admin/support/{caseId}/decision` | ADMIN | `{ "decision": "refund" \| "no_refund", "note" }`. No refund sends the request back to `connected` |
+| POST | `/admin/orders/{orderId}/refund`, `…/refund/check` | ADMIN | Refund a payment without a review (paid after cancelling); ask the gateway about a pending refund |
+| POST | `/contact` | anyone | `{ name, email, message, requestId? }` → `202 { received: true, delivered: false }` |
+
+Refunds (`RefundService`, through the same `PaymentProvider`):
+- **One refund per order** (`refunds._id` = order id), never more than the verified amount paid. Its reference is fixed and reused on every retry, so the gateway can't refund twice.
+- **Nothing says "refunded" until the gateway reports `processed`.** A failed call leaves the refund `failed` and the review `refund_failed` (staff can retry); a pending one stays `processing` until "Check refund" confirms it.
+- Once confirmed, in one transaction: the order and request become `refunded` (a cancelled request stays `cancelled`), chat and contacts are switched off, the review closes, and the customer is emailed. Contact details already seen can't be taken back.
+
+Contact us: the message is **saved first** (`contact_submissions`, status `received`), then emailed to `SUPPORT_EMAIL` through the outbox; only then does it become `delivered`. The queued email holds only the submission id. Spam protection: 5 messages per hour per IP and a hidden `website` field.
+
+**Staff accounts:** nobody can make themselves ADMIN. Give a registered account the role in MongoDB, then log in again and open http://127.0.0.1:5173/admin/support:
+```powershell
+docker exec -it servicehub-mongo mongosh servicehub --eval "db.users.updateOne({email:'you@example.com'},{`$addToSet:{roles:'ADMIN'}})"
+```
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SUPPORT_EMAIL` | `support@servicehub.local` | Where reviews and Contact us messages are emailed |
+
+### Audit and retention
+
+`audit_events` records who did what, with ids and short facts only (never phone numbers, emails or message text): contact details viewed, reviews opened, decisions, refund attempts and results, Contact us submissions. Kept without expiry.
+
+| Data | Kept |
+|---|---|
+| `contact_submissions` | 365 days, then deleted automatically (TTL index) |
+| `payment_webhook_events` | 90 days (TTL index) |
+| `sessions` | 7 days of inactivity |
+| Requests, private details, messages, payments, refunds, reviews, audit | Kept, because disputes and accounts need them. Decide a deletion policy (for example on account deletion) before launch |
+
 ## Security choices, briefly
 
 - **Passwords:** BCrypt, stored as `{bcrypt}$2a$…` so the algorithm can be upgraded later. Passwords are limited to 72 bytes because BCrypt ignores anything longer.
@@ -226,4 +266,4 @@ The browser checks for new messages every 10 seconds while a chat is open. The o
 
 ## Database changes (migrations)
 
-Indexes are created in code on startup, before the server accepts requests. Each change is a numbered class in `src/main/java/ng/servicehub/backend/migration`, e.g. `V001UsersIndexes`. Applied versions are recorded in `schema_migrations`. Current migrations: `V001` users indexes, `V002` removes the old TECHNICIAN role, `V003` provider/catalog/work-image indexes, `V004` seeds categories, `V005` adds request questions to categories, `V006` request and notification indexes (unique idempotency key per customer), `V007` payment indexes (one order per request, unique references), `V008` chat message indexes. To change the database, add `V009…` with the next number. Never edit a migration that has already run, and make each one safe to run twice.
+Indexes are created in code on startup, before the server accepts requests. Each change is a numbered class in `src/main/java/ng/servicehub/backend/migration`, e.g. `V001UsersIndexes`. Applied versions are recorded in `schema_migrations`. Current migrations: `V001` users indexes, `V002` removes the old TECHNICIAN role, `V003` provider/catalog/work-image indexes, `V004` seeds categories, `V005` adds request questions to categories, `V006` request and notification indexes (unique idempotency key per customer), `V007` payment indexes (one order per request, unique references), `V008` chat message indexes, `V009` support/refund/contact/audit collections and TTL retention. To change the database, add `V010…` with the next number. Never edit a migration that has already run, and make each one safe to run twice.

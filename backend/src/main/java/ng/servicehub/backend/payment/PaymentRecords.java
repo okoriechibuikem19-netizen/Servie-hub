@@ -66,6 +66,22 @@ public final class PaymentRecords {
 			boolean duplicate, Instant paidAt, Instant recordedAt) {
 	}
 
+	/**
+	 * One refund per order (_id = orderId), so it can never be paid out twice.
+	 * reference is fixed when the record is created and reused on every retry.
+	 * status: requested → processing → processed, or failed (can be retried).
+	 * Only "processed" (confirmed by the gateway) ever marks anything refunded.
+	 */
+	@Document("refunds")
+	public record RefundRecord(@Id String orderId, String requestId, String caseId, String transactionId, long amountKobo, String currency,
+			String reference, String status, int attempts, String lastError, String requestedBy, Instant createdAt, Instant updatedAt,
+			Instant processedAt) {
+		public static final String REQUESTED = "requested";
+		public static final String PROCESSING = "processing";
+		public static final String PROCESSED = "processed";
+		public static final String FAILED = "failed";
+	}
+
 	/** Webhook events already handled (_id = the gateway's event id), so repeats are ignored. */
 	@Document("payment_webhook_events")
 	public record WebhookRecord(@Id String id, String type, String reference, String status, Instant receivedAt, Instant processedAt) {

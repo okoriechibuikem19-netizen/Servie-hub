@@ -40,9 +40,11 @@ public class OutboxDispatcher {
 	private final EmailSender sender;
 	private final Clock clock;
 	private final String publicUrl;
+	private final String supportEmail;
 
 	public OutboxDispatcher(MongoTemplate mongo, UserRepository users, EmailSender sender, Clock clock,
-			@Value("${app.public-url}") String publicUrl) {
+			@Value("${app.public-url}") String publicUrl, @Value("${app.support.email}") String supportEmail) {
+		this.supportEmail = supportEmail;
 		this.mongo = mongo;
 		this.users = users;
 		this.sender = sender;
@@ -76,7 +78,10 @@ public class OutboxDispatcher {
 	}
 
 	private boolean deliver(OutboxEvent event) {
-		User recipient = users.findById(event.recipientAccountId()).orElse(null);
+		// The support team's mailbox is not a user account.
+		User recipient = OutboxEvent.SUPPORT_MAILBOX.equals(event.recipientAccountId())
+				? new User(supportEmail, "Support team", null, java.util.Set.of())
+				: users.findById(event.recipientAccountId()).orElse(null);
 		if (recipient == null) {
 			finish(event, OutboxEvent.FAILED, "recipient account no longer exists");
 			return false;
@@ -84,6 +89,11 @@ public class OutboxDispatcher {
 		try {
 			sender.send(compose(event, recipient));
 			finish(event, OutboxEvent.SENT, null);
+			if (OutboxEvent.CONTACT_MESSAGE.equals(event.type())) {
+				// Only now is a Contact us message really delivered.
+				mongo.updateFirst(Query.query(Criteria.where("_id").is(event.payload().get("submissionId"))),
+						new Update().set("status", "delivered").set("deliveredAt", clock.instant()), "contact_submissions");
+			}
 			return true;
 		}
 		catch (RuntimeException ex) {
@@ -143,8 +153,30 @@ public class OutboxDispatcher {
 						greeting + (fromArtisan ? p.get("providerName") : "Your customer") + " sent you a message on Service Hub.\n"
 								+ "Read and reply here:\n" + publicUrl + (fromArtisan ? "/booking-confirmation/" + p.get("requestId") : "/provider") + footer);
 			}
+			case OutboxEvent.SUPPORT_CASE -> new EmailMessage(recipient.getEmail(), "Support review requested: request " + p.get("requestId"),
+					"A customer says the artisan did not engage after the connection fee was paid.\n"
+							+ "Hours since connected: " + p.get("hours") + ". Messages from the artisan: " + p.get("artisanMessages") + ".\n"
+							+ "Review it here:\n" + publicUrl + "/admin/support");
+			case OutboxEvent.CONTACT_MESSAGE -> contactEmail(recipient, p.get("submissionId"));
+			case OutboxEvent.SUPPORT_DECISION -> new EmailMessage(recipient.getEmail(), "Your support review is complete",
+					greeting + "We looked into your request and did not issue a refund this time."
+							+ (p.get("note") == null || p.get("note").isBlank() ? "" : "\nOur note: " + p.get("note"))
+							+ "\nYour chat with the artisan is still open:\n" + publicUrl + "/booking-confirmation/" + p.get("requestId") + footer);
+			case OutboxEvent.REFUNDED -> new EmailMessage(recipient.getEmail(), "Your connection fee was refunded",
+					greeting + "We refunded your connection fee of ₦" + String.format("%,d", Long.parseLong(p.get("amountKobo")) / 100) + ".\n"
+							+ "Depending on your bank it can take a few working days to show.\n" + publicUrl + "/booking-confirmation/" + p.get("requestId") + footer);
 			default -> throw new IllegalStateException("Unknown notification type " + event.type());
 		};
+	}
+
+	/** The Contact us text is read from its own record now, so the outbox never holds it. */
+	private EmailMessage contactEmail(User supportTeam, String submissionId) {
+		var s = mongo.findById(submissionId, org.bson.Document.class, "contact_submissions");
+		if (s == null) throw new IllegalStateException("Contact submission " + submissionId + " no longer exists");
+		return new EmailMessage(supportTeam.getEmail(), "Contact form: " + s.getString("name"),
+				"From: " + s.getString("name") + " <" + s.getString("email") + ">\n"
+						+ (s.getString("requestId") == null ? "" : "Request: " + s.getString("requestId") + "\n")
+						+ "\n" + s.getString("message"));
 	}
 
 	private static String firstName(String fullName) {

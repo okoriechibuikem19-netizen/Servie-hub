@@ -131,7 +131,24 @@ public class PaystackPaymentProvider implements PaymentProvider {
 		Map<String, Object> body = Map.of("transaction", request.transactionId(), "amount", request.amountKobo(),
 				"reference", request.refundReference(), "merchant_note", request.reason());
 		JsonNode data = call(() -> http.post().uri("/refund").contentType(MediaType.APPLICATION_JSON).body(body).retrieve().body(String.class), "refund");
-		return new RefundResult(data.path("reference").asString(request.refundReference()), data.path("status").asString("pending"));
+		return new RefundResult(data.path("reference").asString(request.refundReference()), refundState(data.path("status").asString("")));
+	}
+
+	/** GET /refund?reference=… (our own refund reference). */
+	@Override
+	public RefundResult refundStatus(String refundReference) {
+		JsonNode data = call(() -> http.get().uri(u -> u.path("/refund").queryParam("reference", refundReference).build()).retrieve().body(String.class), "refund status");
+		JsonNode first = data.isArray() && !data.isEmpty() ? data.get(0) : data;
+		return new RefundResult(refundReference, refundState(first.path("status").asString("")));
+	}
+
+	/** Paystack refund statuses: pending, processing, needs-attention, failed, processed. Only "processed" means the money went back. */
+	private static String refundState(String paystackStatus) {
+		return switch (paystackStatus) {
+			case "processed" -> RefundResult.PROCESSED;
+			case "failed" -> RefundResult.FAILED;
+			default -> RefundResult.PENDING;
+		};
 	}
 
 	private JsonNode call(java.util.function.Supplier<String> request, String what) {

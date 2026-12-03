@@ -34,4 +34,15 @@ public record OutboxEvent(@Id String id, String dedupKey, String type, String re
 	public static final String CONNECTED = "CONNECTED";
 	/** A chat message is waiting (at most one per conversation per 15 minutes). */
 	public static final String NEW_MESSAGE = "NEW_MESSAGE";
+	/** To support staff: a customer asked for a review of a paid connection. */
+	public static final String SUPPORT_CASE = "SUPPORT_CASE";
+	/** To support staff: a Contact us message (the text is read from contact_submissions at send time). */
+	public static final String CONTACT_MESSAGE = "CONTACT_MESSAGE";
+	/** To the customer: the review ended without a refund. */
+	public static final String SUPPORT_DECISION = "SUPPORT_DECISION";
+	/** To the customer: the gateway confirmed the refund. */
+	public static final String REFUNDED = "REFUNDED";
+
+	/** recipientAccountId for the support team's mailbox (SUPPORT_EMAIL) instead of a user account. */
+	public static final String SUPPORT_MAILBOX = "support-mailbox";
 }
