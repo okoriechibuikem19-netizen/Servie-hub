@@ -32,4 +32,6 @@ public record OutboxEvent(@Id String id, String dedupKey, String type, String re
 	public static final String PROVIDER_REPLY = "PROVIDER_REPLY";
 	/** The customer paid the connection fee (to the artisan). */
 	public static final String CONNECTED = "CONNECTED";
+	/** A chat message is waiting (at most one per conversation per 15 minutes). */
+	public static final String NEW_MESSAGE = "NEW_MESSAGE";
 }

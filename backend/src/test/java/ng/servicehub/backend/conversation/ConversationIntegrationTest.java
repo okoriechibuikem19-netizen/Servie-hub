@@ -204,11 +204,14 @@ class ConversationIntegrationTest {
 	}
 
 	@Test
-	void onlyTheArtisanMovesTheJobForwardOneStepAtATime() {
+	void onlyThePaidPairMovesTheJobForwardOneStepAtATime() {
 		String path = "/api/v1/requests/" + paid + "/job-status";
-		assertThat(tola.patch(path, Map.of("status", "accepted")).status()).as("customer").isEqualTo(403);
+		// Outsiders can't, and nobody can skip a step.
+		assertThat(femi.patch(path, Map.of("status", "accepted")).status()).as("other customer").isEqualTo(404);
+		assertThat(bayo.patch(path, Map.of("status", "accepted")).status()).as("other artisan").isEqualTo(404);
 		assertThat(ada.patch(path, Map.of("status", "completed")).status()).as("skipping steps").isEqualTo(409);
-		assertThat(ada.patch(path, Map.of("status", "accepted")).json()).containsEntry("jobStatus", "accepted");
+		// Either of the pair can press "Mark agreed"; pressing it twice is harmless.
+		assertThat(tola.patch(path, Map.of("status", "accepted")).json()).containsEntry("jobStatus", "accepted");
 		assertThat(ada.patch(path, Map.of("status", "accepted")).status()).as("same step again is harmless").isEqualTo(200);
 		assertThat(ada.patch(path, Map.of("status", "in_progress")).json()).containsEntry("jobStatus", "in_progress");
 		assertThat(ada.patch(path, Map.of("status", "completed")).json()).containsEntry("jobStatus", "completed");
@@ -216,6 +219,29 @@ class ConversationIntegrationTest {
 		// Before payment there is no job to agree.
 		assertThat(bayo.patch("/api/v1/requests/" + unpaid + "/job-status", Map.of("status", "accepted")).status()).isEqualTo(403);
 		assertThat(tola.get("/api/v1/requests/" + paid).json()).containsEntry("jobStatus", "completed").containsEntry("status", "connected");
+	}
+
+	@Test
+	void newMessagesEmailTheOtherPersonAtMostOncePer15Minutes() {
+		Query toAda = Query.query(Criteria.where("type").is("NEW_MESSAGE").and("recipientAccountId").is(ada.get("/api/v1/me").json().get("id")));
+		Query toTola = Query.query(Criteria.where("type").is("NEW_MESSAGE").and("recipientAccountId").is(tola.get("/api/v1/me").json().get("id")));
+
+		for (int i = 1; i <= 3; i++) send(tola, paid, "message " + i);
+		assertThat(mongo.count(toAda, "outbox_events")).as("three quick messages, one email").isEqualTo(1);
+		assertThat(mongo.count(toTola, "outbox_events")).as("nobody emails themselves").isZero();
+
+		send(ada, paid, "reply");
+		assertThat(mongo.count(toTola, "outbox_events")).as("the other direction has its own limit").isEqualTo(1);
+
+		// The emails carry no message text.
+		assertThat(mongo.find(toAda, org.bson.Document.class, "outbox_events").toString()).doesNotContain("message 1");
+
+		// 16 minutes later, a new message emails again.
+		// (Moves the earlier email 16 minutes into the past: its time, and its 15-minute slot in the key.)
+		mongo.updateMulti(toAda, new Update().set("createdAt", java.time.Instant.now().minus(java.time.Duration.ofMinutes(16)))
+				.set("dedupKey", "message:earlier-slot"), "outbox_events");
+		send(tola, paid, "are you there?");
+		assertThat(mongo.count(toAda, "outbox_events")).isEqualTo(2);
 	}
 
 	@Test

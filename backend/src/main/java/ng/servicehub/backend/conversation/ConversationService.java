@@ -10,6 +10,8 @@ import java.util.UUID;
 import ng.servicehub.backend.conversation.ConnectionAccess.Participant;
 import ng.servicehub.backend.error.ApiException;
 import ng.servicehub.backend.error.ErrorCode;
+import ng.servicehub.backend.notification.Notifications;
+import ng.servicehub.backend.notification.OutboxEvent;
 import ng.servicehub.backend.provider.ProviderProfile;
 import ng.servicehub.backend.request.RequestPrivateDetails;
 import ng.servicehub.backend.request.ServiceRequest;
@@ -32,6 +34,8 @@ public class ConversationService {
 	static final int MAX_LENGTH = 2000;
 	static final int MAX_PER_MINUTE = 20;
 	private static final int HISTORY_LIMIT = 500;
+	/** At most one "new message" email per conversation and recipient in this time. */
+	static final Duration EMAIL_QUIET_PERIOD = Duration.ofMinutes(15);
 
 	/** Job steps after the connection, in order. Only the artisan moves them forward. */
 	static final Map<String, String> NEXT_JOB_STATUS = Map.of(
@@ -41,11 +45,13 @@ public class ConversationService {
 
 	private final MongoTemplate mongo;
 	private final ConnectionAccess access;
+	private final Notifications notifications;
 	private final Clock clock;
 
-	public ConversationService(MongoTemplate mongo, ConnectionAccess access, Clock clock) {
+	public ConversationService(MongoTemplate mongo, ConnectionAccess access, Notifications notifications, Clock clock) {
 		this.mongo = mongo;
 		this.access = access;
+		this.notifications = notifications;
 		this.clock = clock;
 	}
 
@@ -97,17 +103,20 @@ public class ConversationService {
 		}
 		String key = clientMessageId == null ? UUID.randomUUID().toString() : clientMessageId;
 		// Upsert keyed on (request, sender, clientMessageId): a resend finds the first copy.
-		mongo.upsert(Query.query(Criteria.where("requestId").is(requestId).and("senderAccountId").is(accountId).and("clientMessageId").is(key)),
+		var saved = mongo.upsert(Query.query(Criteria.where("requestId").is(requestId).and("senderAccountId").is(accountId).and("clientMessageId").is(key)),
 				new Update().setOnInsert("_id", UUID.randomUUID().toString()).setOnInsert("senderRole", p.roleName())
 						.setOnInsert("body", body).setOnInsert("createdAt", now),
 				RequestMessage.class);
+		if (saved.getUpsertedId() != null) notifyOtherSide(p, now); // a resend is not a new message
 		return history(requestId, accountId);
 	}
 
-	/** The artisan moves the job forward one step: accepted → in_progress → completed. */
+	/**
+	 * Either person in the paid pair moves the job forward one step:
+	 * not_agreed → accepted ("Mark agreed") → in_progress → completed. Nobody else can.
+	 */
 	public ServiceRequest advanceJob(String requestId, String accountId, String status) {
-		Participant p = access.require(requestId, accountId);
-		if (!p.isProvider()) throw new ApiException(ErrorCode.FORBIDDEN, "Only the artisan updates the job status.");
+		access.require(requestId, accountId);
 		if (!NEXT_JOB_STATUS.containsValue(status)) throw ApiException.field("status", "Choose accepted, in_progress or completed.");
 		String from = NEXT_JOB_STATUS.entrySet().stream().filter(e -> e.getValue().equals(status)).map(Map.Entry::getKey).findFirst().orElseThrow();
 		ServiceRequest updated = mongo.findAndModify(
@@ -118,6 +127,23 @@ public class ConversationService {
 		ServiceRequest current = mongo.findById(requestId, ServiceRequest.class);
 		if (current != null && status.equals(current.jobStatus())) return current; // repeated click
 		throw new ApiException(ErrorCode.REQUEST_STATE_CONFLICT, "The job can't move to \"" + status + "\" from \"" + (current == null ? "?" : current.jobStatus()) + "\".");
+	}
+
+	/**
+	 * Emails the other person that a message is waiting, at most once per
+	 * conversation per 15 minutes, so a busy chat does not flood their inbox.
+	 * The message text is not put in the email.
+	 */
+	private void notifyOtherSide(Participant p, Instant now) {
+		String recipient = p.isProvider() ? p.connection().customerAccountId() : p.connection().providerOwnerAccountId();
+		String requestId = p.request().id();
+		boolean recentlyTold = mongo.exists(Query.query(Criteria.where("type").is(OutboxEvent.NEW_MESSAGE).and("recipientAccountId").is(recipient)
+				.and("payload.requestId").is(requestId).and("createdAt").gte(now.minus(EMAIL_QUIET_PERIOD))), OutboxEvent.class);
+		if (recentlyTold) return;
+		// The 15-minute slot in the key also stops two messages sent at the same moment from queuing two emails.
+		long slot = now.getEpochSecond() / EMAIL_QUIET_PERIOD.toSeconds();
+		notifications.enqueue(OutboxEvent.NEW_MESSAGE, "message:" + requestId + ":" + recipient + ":" + slot, recipient, Map.of("requestId", requestId,
+				"category", p.request().category(), "from", p.isProvider() ? "provider" : "customer", "providerName", p.request().providerName()));
 	}
 
 	private List<MessageView> history(String requestId, String accountId) {

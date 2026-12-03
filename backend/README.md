@@ -212,9 +212,9 @@ Only for the pair that paid. Every call checks again (`ConnectionAccess`): you m
 | GET | `/requests/{id}/contact` | the paid pair | Customer gets the artisan's name and phone. Artisan gets the customer's name, phone, email and exact address |
 | GET | `/requests/{id}/messages` | the paid pair | The conversation, oldest first. Each message has `role` (`customer`/`provider`) and `mine` |
 | POST | `/requests/{id}/messages` | the paid pair | `{ "body", "clientMessageId" }`. 1–2,000 characters, plain text. The same `clientMessageId` again is stored once. 20 messages a minute per person (`429` after that) |
-| PATCH | `/requests/{id}/job-status` | the artisan | `{ "status": "accepted" | "in_progress" | "completed" }`, one step at a time; skipping a step is `409` |
+| PATCH | `/requests/{id}/job-status` | the paid pair | `{ "status": "accepted" | "in_progress" | "completed" }` ("Mark agreed" is `accepted`), one step at a time; skipping a step is `409` |
 
-The browser checks for new messages every 5 seconds while a chat is open. No email is sent per message.
+The browser checks for new messages every 10 seconds while a chat is open. The other person gets a "New message" email through the outbox, **at most one per conversation per 15 minutes**, without the message text.
 
 ## Security choices, briefly
 

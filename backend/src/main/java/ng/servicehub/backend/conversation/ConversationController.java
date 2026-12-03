@@ -47,7 +47,7 @@ public class ConversationController {
 	public record JobStatus(String status) {
 	}
 
-	/** { "status": "accepted" | "in_progress" | "completed" }; artisan only, one step at a time. */
+	/** { "status": "accepted" | "in_progress" | "completed" }; the paid pair only, one step at a time. */
 	@PatchMapping("/job-status")
 	public JobStatusResult jobStatus(@PathVariable String id, @RequestBody JobStatus body, @AuthenticationPrincipal AppUserDetails user) {
 		var updated = conversations.advanceJob(id, user.id(), body.status());

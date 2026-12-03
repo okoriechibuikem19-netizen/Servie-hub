@@ -463,14 +463,15 @@ export async function updateBookingStatus(id, status, { providerId, customerId =
   if (providerId && ['available', 'declined'].includes(status)) return respondToRequest(providerId, id, status)
   if (!USE_MOCK) {
     if (status === 'cancelled' && !providerId) { requireCurrentUser(); return requestsRemote.cancelRequest(id) }
-    if (providerId) { requireCurrentUser(); await requestsRemote.setJobStatus(id, status); return requestsRemote.getRequest(id).catch(() => null) }
-    throw new Error('Only the artisan updates the job status.')
+    // Job steps: either person in the paid pair (the server checks).
+    requireCurrentUser(); await requestsRemote.setJobStatus(id, status)
+    return providerId ? null : requestsRemote.getRequest(id)
   }
   const updated = await mutateRequest(id, (item) => {
     authorize(item, providerId ? { role: 'provider', providerId } : { role: 'customer', customerId })
     if (status === 'cancelled' && !providerId && ['pending', 'available'].includes(item.status)) return { ...item, status }
-    // Job fulfilment is separate from availability and the connection fee.
-    if (providerId && hasConnection(item) && ['connected', 'refund_required'].includes(item.status)) {
+    // Job fulfilment is separate from availability and the connection fee. Either person in the connected pair can move it on.
+    if (hasConnection(item) && ['connected', 'refund_required'].includes(item.status)) {
       const transitions = { not_agreed: ['accepted'], accepted: ['in_progress'], in_progress: ['completed'] }
       if (transitions[item.jobStatus]?.includes(status)) return { ...item, jobStatus: status }
     }

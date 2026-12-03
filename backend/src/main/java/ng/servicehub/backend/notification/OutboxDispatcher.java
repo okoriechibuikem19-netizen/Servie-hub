@@ -136,6 +136,13 @@ public class OutboxDispatcher {
 					"A customer connected with you: " + p.get("category") + " in " + p.get("area"),
 					greeting + "The customer paid the connection fee for their " + p.get("category") + " request in " + p.get("area") + ".\n"
 							+ "Open your workspace to continue and agree the price and time:\n" + publicUrl + "/provider" + footer);
+			case OutboxEvent.NEW_MESSAGE -> {
+				boolean fromArtisan = "provider".equals(p.get("from"));
+				yield new EmailMessage(recipient.getEmail(),
+						"New message about your " + p.get("category") + " request",
+						greeting + (fromArtisan ? p.get("providerName") : "Your customer") + " sent you a message on Service Hub.\n"
+								+ "Read and reply here:\n" + publicUrl + (fromArtisan ? "/booking-confirmation/" + p.get("requestId") : "/provider") + footer);
+			}
 			default -> throw new IllegalStateException("Unknown notification type " + event.type());
 		};
 	}

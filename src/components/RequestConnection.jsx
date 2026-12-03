@@ -31,8 +31,8 @@ export default function RequestConnection({ booking, providerMode = false, onRef
     const currentActor = providerMode ? { role: 'provider', providerId: booking.providerId } : { role: 'customer' }
     const load = () => Promise.all([getRequestContact(booking.id, currentActor), getRequestMessages(booking.id, currentActor)]).then(([details, items]) => { if (live) { setContact(details); setMessages(items) } }).catch((problem) => { if (live) setError(problem.message) })
     load(); window.addEventListener('storage', load); window.addEventListener('service-hub-requests-changed', load)
-    // Server mode: check for new messages every few seconds while the chat is open.
-    const poll = USE_MOCK ? null : window.setInterval(() => { if (!document.hidden) load() }, 5000)
+    // Server mode: check for new messages every 10 seconds while the chat is open (and the tab is visible).
+    const poll = USE_MOCK ? null : window.setInterval(() => { if (!document.hidden) load() }, 10000)
     return () => { live = false; if (poll) window.clearInterval(poll); window.removeEventListener('storage', load); window.removeEventListener('service-hub-requests-changed', load) }
   }, [booking.id, booking.providerId, booking.communicationAvailable, providerMode])
   async function act(operation) {
@@ -102,8 +102,7 @@ export default function RequestConnection({ booking, providerMode = false, onRef
     </ol>
     <div className="agree-bar">
       {jobAgreed ? <span><strong>Job agreed.</strong> {booking.jobStatus === 'completed' ? 'Marked as done.' : 'Pay the artisan directly, as agreed.'}</span>
-        : providerMode ? <><span>Agreed on price and time?</span><button type="button" className="button button-primary button-small" disabled={busy} onClick={() => act(() => updateBookingStatus(booking.id, 'accepted', { providerId: booking.providerId }))}>Mark agreed</button></>
-        : <span>Agreed on price and time? {artisanFirst} marks the job agreed.</span>}
+        : <><span>Agreed on price and time?</span><button type="button" className="button button-primary button-small" disabled={busy} onClick={() => act(() => updateBookingStatus(booking.id, 'accepted', providerMode ? { providerId: booking.providerId } : {}))}>Mark agreed</button></>}
     </div>
     <form className="chat-input" onSubmit={(event) => { event.preventDefault(); act(async () => { setMessages(await sendRequestMessage(booking.id, actor, text, draftId.current)); draftId.current = crypto.randomUUID(); setText('') }) }}>
       <label className="sr-only" htmlFor={`message-${booking.id}`}>Message</label>
