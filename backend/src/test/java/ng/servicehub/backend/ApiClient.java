@@ -73,6 +73,24 @@ public class ApiClient {
 		return withBody("POST", path, body);
 	}
 
+	/** POST with extra headers, e.g. Idempotency-Key. */
+	public Result post(String path, Object body, Map<String, String> headers) {
+		String payload = body == null ? "" : json.writeValueAsString(body);
+		HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(baseUrl + path))
+				.header("Content-Type", "application/json")
+				.POST(HttpRequest.BodyPublishers.ofString(payload));
+		headers.forEach(builder::header);
+		return send(csrf(builder), path);
+	}
+
+	/** GET of an endpoint that returns a JSON array. */
+	@SuppressWarnings("unchecked")
+	public List<Map<String, Object>> getList(String path) {
+		Result result = get(path);
+		if (result.status() != 200) throw new AssertionError("GET " + path + " returned " + result.status() + ": " + result.raw().body());
+		return json.readValue(result.raw().body(), List.class);
+	}
+
 	public Result patch(String path, Object body) {
 		return withBody("PATCH", path, body);
 	}

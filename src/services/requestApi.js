@@ -1,0 +1,122 @@
+// Free requests through the Spring Boot API (used when VITE_USE_MOCK=false).
+// api.js calls these instead of its localStorage versions.
+//
+// The server answers with one of two shapes:
+// - the customer's own view (their whole submission + the artisan's public profile)
+// - the artisan's locked view (no customer name, phone, email or address)
+// fromCustomerView()/fromArtisanView() turn them into the booking shape the
+// pages already use, converting kobo to naira.
+import { fromApi as providerFromApi } from './providerApi.js'
+import { http } from './http.js'
+
+const toNaira = (kobo) => (kobo == null ? null : kobo / 100)
+const toKobo = (naira) => (naira == null || naira === '' ? null : Math.round(Number(naira) * 100))
+
+function fee(dto) {
+  const value = dto.connectionFee
+  return value ? { amount: toNaira(value.amountKobo), currency: value.currency, illustrative: value.illustrative, enabled: true } : undefined
+}
+
+/** Fields both views share. */
+function common(dto) {
+  return {
+    id: dto.id,
+    providerId: dto.providerId,
+    service: dto.service,
+    serviceCategory: dto.serviceCategory,
+    answers: dto.answers || {},
+    description: dto.description,
+    state: dto.state,
+    area: dto.area,
+    date: dto.date || '',
+    time: dto.time || '',
+    budget: toNaira(dto.budgetKobo),
+    status: dto.status,
+    jobStatus: dto.jobStatus,
+    connection: dto.connection || { state: 'unpaid' },
+    communicationAvailable: Boolean(dto.communicationAvailable),
+    connectionFee: fee(dto),
+    createdAt: dto.createdAt,
+    updatedAt: dto.updatedAt,
+    respondedAt: dto.respondedAt,
+  }
+}
+
+export function fromCustomerView(dto) {
+  const provider = dto.provider ? providerFromApi(dto.provider) : null
+  const service = provider?.services.find((item) => item.name === dto.service && item.category === dto.serviceCategory)
+  return {
+    ...common(dto),
+    provider,
+    providerName: dto.providerName,
+    address: dto.address,
+    customerName: dto.customerName,
+    phone: dto.phone,
+    email: dto.email,
+    servicePrice: service?.pricingType === 'quote' ? null : service?.price ?? null,
+    pricingType: service?.pricingType,
+    cancelledAt: dto.cancelledAt,
+    messages: [],
+  }
+}
+
+/** The artisan's locked view: nothing private exists in it to show. */
+export function fromArtisanView(dto) {
+  return common(dto)
+}
+
+// A retried submission (e.g. the network dropped) must reuse its key so the
+// server returns the first request instead of creating a second one. A key is
+// forgotten once that submission succeeds, so a deliberate new request gets a new key.
+const pendingKeys = new Map()
+
+export async function createRequest(payload) {
+  const body = {
+    providerId: payload.providerId,
+    serviceId: payload.serviceId,
+    service: payload.service,
+    serviceCategory: payload.serviceCategory,
+    answers: Object.fromEntries(Object.entries(payload.answers || {}).filter(([, value]) => String(value ?? '').trim() !== '').map(([key, value]) => [key, String(value)])),
+    state: payload.state,
+    area: payload.area,
+    address: payload.address,
+    date: payload.date || '',
+    time: payload.time || '',
+    budgetKobo: toKobo(payload.budget),
+    customerName: payload.customerName,
+    phone: payload.phone,
+    email: payload.email || null,
+  }
+  const fingerprint = JSON.stringify(body)
+  if (!pendingKeys.has(fingerprint)) pendingKeys.set(fingerprint, crypto.randomUUID())
+  const created = await http.post('/requests', body, { headers: { 'Idempotency-Key': pendingKeys.get(fingerprint) } })
+  pendingKeys.delete(fingerprint)
+  return fromCustomerView(created)
+}
+
+export async function getRequests() {
+  return (await http.get('/requests')).map(fromCustomerView)
+}
+
+/** The customer's own request, or null if it does not exist / is not theirs (the server answers 404 for both). */
+export async function getRequest(id) {
+  try {
+    return fromCustomerView(await http.get(`/requests/${encodeURIComponent(id)}`))
+  }
+  catch (error) {
+    if (error.status === 404) return null
+    throw error
+  }
+}
+
+export async function getProviderRequests(providerId) {
+  return (await http.get(`/providers/${encodeURIComponent(providerId)}/requests`)).map(fromArtisanView)
+}
+
+export async function respondToRequest(requestId, response) {
+  return fromArtisanView(await http.post(`/requests/${encodeURIComponent(requestId)}/provider-response`, { response }))
+}
+
+export async function cancelRequest(requestId) {
+  return fromCustomerView(await http.post(`/requests/${encodeURIComponent(requestId)}/cancel`))
+}

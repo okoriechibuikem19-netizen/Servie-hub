@@ -101,7 +101,7 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
 				.requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
 				// Public catalogue: categories, published profiles and their images (filtered in the services).
-				.requestMatchers(HttpMethod.GET, "/api/v1/categories", "/api/v1/providers", "/api/v1/providers/*", "/api/v1/work-images/*").permitAll()
+				.requestMatchers(HttpMethod.GET, "/api/v1/categories", "/api/v1/providers", "/api/v1/providers/*", "/api/v1/work-images/*", "/api/v1/connection-fee").permitAll()
 				.requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
 				.requestMatchers("/error").permitAll()
 				.anyRequest().authenticated())

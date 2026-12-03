@@ -1,0 +1,33 @@
+package ng.servicehub.backend.notification;
+
+import java.time.Instant;
+import java.util.Map;
+
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
+
+/**
+ * One notification waiting to be sent (the "outbox" pattern).
+ *
+ * It is written in the same database transaction as the change it reports,
+ * so a request can never exist without its notification, and a failed email
+ * never undoes the request. {@link OutboxDispatcher} sends it later and
+ * retries if the mail server is down.
+ *
+ * Privacy: only the recipient's account id and safe facts (request id,
+ * category, area, reply) are stored. The email address is looked up at
+ * send time, so this collection never holds contact details.
+ */
+@Document("outbox_events")
+public record OutboxEvent(@Id String id, String dedupKey, String type, String recipientAccountId, Map<String, String> payload,
+		String status, int attempts, Instant nextAttemptAt, Instant lockedUntil, Instant createdAt, Instant sentAt, String lastError) {
+
+	public static final String PENDING = "PENDING";
+	public static final String SENDING = "SENDING";
+	public static final String SENT = "SENT";
+	public static final String FAILED = "FAILED";
+
+	/** Kinds of notification. */
+	public static final String NEW_REQUEST = "NEW_REQUEST";
+	public static final String PROVIDER_REPLY = "PROVIDER_REPLY";
+}

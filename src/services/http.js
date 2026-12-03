@@ -33,8 +33,8 @@ async function loadCsrfToken() {
   return csrf
 }
 
-async function send(method, path, body) {
-  const headers = { Accept: 'application/json' }
+async function send(method, path, body, extraHeaders = {}) {
+  const headers = { Accept: 'application/json', ...extraHeaders }
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData
   // For FormData the browser sets the multipart Content-Type (with boundary) itself.
   if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
@@ -62,7 +62,8 @@ async function send(method, path, body) {
 
 export const http = {
   get: (path) => send('GET', path),
-  post: (path, body) => send('POST', path, body ?? {}),
+  /** options.headers adds headers, e.g. { 'Idempotency-Key': … } */
+  post: (path, body, options = {}) => send('POST', path, body ?? {}, options.headers),
   patch: (path, body) => send('PATCH', path, body ?? {}),
   put: (path, body) => send('PUT', path, body ?? {}),
   delete: (path) => send('DELETE', path),

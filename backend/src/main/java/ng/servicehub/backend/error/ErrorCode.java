@@ -14,6 +14,8 @@ public enum ErrorCode {
 	METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "Method not allowed"),
 	EMAIL_TAKEN(HttpStatus.CONFLICT, "Email already registered"),
 	PROFILE_EXISTS(HttpStatus.CONFLICT, "Artisan profile already exists"),
+	REQUEST_STATE_CONFLICT(HttpStatus.CONFLICT, "This request can no longer change that way"),
+	IDEMPOTENCY_KEY_REUSED(HttpStatus.CONFLICT, "This Idempotency-Key was already used for a different request"),
 	TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts"),
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong");
 

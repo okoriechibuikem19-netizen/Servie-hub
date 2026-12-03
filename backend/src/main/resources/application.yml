@@ -37,8 +37,24 @@ app:
     max-failures-per-email: 5
     max-attempts-per-ip: 30
     window: 15m
+  connection-fee:
+    kobo: 100000      # ₦1,000. The server owns the price; the browser never sends it.
+    currency: NGN
+  # Links in notification emails point here (the React app).
+  public-url: ${PUBLIC_URL:http://127.0.0.1:5173}
+  mail:
+    # log  = write emails to the server log only (default; nothing is sent)
+    # smtp = send them. Also set SPRING_MAIL_HOST, SPRING_MAIL_PORT,
+    #        SPRING_MAIL_USERNAME, SPRING_MAIL_PASSWORD (read by Spring Boot).
+    mode: ${MAIL_MODE:log}
+    from: ${MAIL_FROM:Service Hub <no-reply@servicehub.local>}
+  notifications:
+    poll-interval: 5s   # how often queued notifications are sent
 
 management:
+  health:
+    mail:
+      enabled: false    # don't make /actuator/health depend on the mail server
   endpoints:
     web:
       exposure:

@@ -5,7 +5,36 @@
     "groupId": "home-repairs",
     "groupLabel": "Home & Repairs",
     "enabled": true,
-    "sortOrder": 1
+    "sortOrder": 1,
+    "questions": [
+      {
+        "key": "attention",
+        "label": "What needs attention?",
+        "type": "textarea",
+        "required": true,
+        "options": null,
+        "min": null
+      },
+      {
+        "key": "urgent",
+        "label": "Is this an urgent fault?",
+        "type": "select",
+        "required": true,
+        "options": [
+          "No",
+          "Yes, there is an immediate safety concern"
+        ],
+        "min": null
+      },
+      {
+        "key": "date",
+        "label": "Preferred visit date",
+        "type": "date",
+        "required": true,
+        "options": null,
+        "min": null
+      }
+    ]
   },
   {
     "slug": "plumber",
@@ -13,7 +42,25 @@
     "groupId": "home-repairs",
     "groupLabel": "Home & Repairs",
     "enabled": true,
-    "sortOrder": 2
+    "sortOrder": 2,
+    "questions": [
+      {
+        "key": "requestDetails",
+        "label": "What would you like help with?",
+        "type": "textarea",
+        "required": true,
+        "options": null,
+        "min": null
+      },
+      {
+        "key": "date",
+        "label": "Preferred date",
+        "type": "date",
+        "required": false,
+        "options": null,
+        "min": null
+      }
+    ]
   },
   {
     "slug": "cleaner",
@@ -21,7 +68,25 @@
     "groupId": "home-repairs",
     "groupLabel": "Home & Repairs",
     "enabled": true,
-    "sortOrder": 3
+    "sortOrder": 3,
+    "questions": [
+      {
+        "key": "requestDetails",
+        "label": "What would you like help with?",
+        "type": "textarea",
+        "required": true,
+        "options": null,
+        "min": null
+      },
+      {
+        "key": "date",
+        "label": "Preferred date",
+        "type": "date",
+        "required": false,
+        "options": null,
+        "min": null
+      }
+    ]
   },
   {
     "slug": "carpenter",
@@ -29,7 +94,25 @@
     "groupId": "home-repairs",
     "groupLabel": "Home & Repairs",
     "enabled": false,
-    "sortOrder": 4
+    "sortOrder": 4,
+    "questions": [
+      {
+        "key": "requestDetails",
+        "label": "What would you like help with?",
+        "type": "textarea",
+        "required": true,
+        "options": null,
+        "min": null
+      },
+      {
+        "key": "date",
+        "label": "Preferred date",
+        "type": "date",
+        "required": false,
+        "options": null,
+        "min": null
+      }
+    ]
   },
   {
     "slug": "ac-technician",
@@ -37,7 +120,25 @@
     "groupId": "home-repairs",
     "groupLabel": "Home & Repairs",
     "enabled": true,
-    "sortOrder": 5
+    "sortOrder": 5,
+    "questions": [
+      {
+        "key": "requestDetails",
+        "label": "What would you like help with?",
+        "type": "textarea",
+        "required": true,
+        "options": null,
+        "min": null
+      },
+      {
+        "key": "date",
+        "label": "Preferred date",
+        "type": "date",
+        "required": false,
+        "options": null,
+        "min": null
+      }
+    ]
   },
   {
     "slug": "painter",
@@ -45,7 +146,25 @@
     "groupId": "home-repairs",
     "groupLabel": "Home & Repairs",
     "enabled": true,
-    "sortOrder": 6
+    "sortOrder": 6,
+    "questions": [
+      {
+        "key": "requestDetails",
+        "label": "What would you like help with?",
+        "type": "textarea",
+        "required": true,
+        "options": null,
+        "min": null
+      },
+      {
+        "key": "date",
+        "label": "Preferred date",
+        "type": "date",
+        "required": false,
+        "options": null,
+        "min": null
+      }
+    ]
   },
   {
     "slug": "maths-tutor",
@@ -53,7 +172,50 @@
     "groupId": "learning",
     "groupLabel": "Learning",
     "enabled": false,
-    "sortOrder": 7
+    "sortOrder": 7,
+    "questions": [
+      {
+        "key": "subject",
+        "label": "Subject or maths topic",
+        "type": "text",
+        "required": true,
+        "options": null,
+        "min": null
+      },
+      {
+        "key": "studentLevel",
+        "label": "Student level",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Primary",
+          "Junior secondary",
+          "Senior secondary",
+          "University",
+          "Adult learner"
+        ],
+        "min": null
+      },
+      {
+        "key": "lessonFormat",
+        "label": "Online or in-person",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Online",
+          "In-person"
+        ],
+        "min": null
+      },
+      {
+        "key": "preferredSchedule",
+        "label": "Preferred schedule",
+        "type": "text",
+        "required": true,
+        "options": null,
+        "min": null
+      }
+    ]
   },
   {
     "slug": "english-tutor",
@@ -61,7 +223,50 @@
     "groupId": "learning",
     "groupLabel": "Learning",
     "enabled": false,
-    "sortOrder": 8
+    "sortOrder": 8,
+    "questions": [
+      {
+        "key": "subject",
+        "label": "English focus",
+        "type": "text",
+        "required": true,
+        "options": null,
+        "min": null
+      },
+      {
+        "key": "studentLevel",
+        "label": "Student level",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Primary",
+          "Junior secondary",
+          "Senior secondary",
+          "University",
+          "Adult learner"
+        ],
+        "min": null
+      },
+      {
+        "key": "lessonFormat",
+        "label": "Online or in-person",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Online",
+          "In-person"
+        ],
+        "min": null
+      },
+      {
+        "key": "preferredSchedule",
+        "label": "Preferred schedule",
+        "type": "text",
+        "required": true,
+        "options": null,
+        "min": null
+      }
+    ]
   },
   {
     "slug": "coding-tutor",
@@ -69,7 +274,49 @@
     "groupId": "learning",
     "groupLabel": "Learning",
     "enabled": false,
-    "sortOrder": 9
+    "sortOrder": 9,
+    "questions": [
+      {
+        "key": "subject",
+        "label": "Language or coding topic",
+        "type": "text",
+        "required": true,
+        "options": null,
+        "min": null
+      },
+      {
+        "key": "studentLevel",
+        "label": "Student level",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Beginner",
+          "Intermediate",
+          "Advanced",
+          "Child learner"
+        ],
+        "min": null
+      },
+      {
+        "key": "lessonFormat",
+        "label": "Online or in-person",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Online",
+          "In-person"
+        ],
+        "min": null
+      },
+      {
+        "key": "preferredSchedule",
+        "label": "Preferred schedule",
+        "type": "text",
+        "required": true,
+        "options": null,
+        "min": null
+      }
+    ]
   },
   {
     "slug": "caterer",
@@ -77,7 +324,48 @@
     "groupId": "food-events",
     "groupLabel": "Food & Events",
     "enabled": false,
-    "sortOrder": 10
+    "sortOrder": 10,
+    "questions": [
+      {
+        "key": "eventDate",
+        "label": "Event date",
+        "type": "date",
+        "required": true,
+        "options": null,
+        "min": null
+      },
+      {
+        "key": "guestCount",
+        "label": "Estimated number of guests",
+        "type": "number",
+        "required": true,
+        "options": null,
+        "min": 1
+      },
+      {
+        "key": "eventType",
+        "label": "Type of event",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Birthday",
+          "Wedding",
+          "Naming ceremony",
+          "Corporate event",
+          "Family gathering",
+          "Other"
+        ],
+        "min": null
+      },
+      {
+        "key": "menuNotes",
+        "label": "Menu or dietary notes",
+        "type": "textarea",
+        "required": false,
+        "options": null,
+        "min": null
+      }
+    ]
   },
   {
     "slug": "baker",
@@ -85,7 +373,25 @@
     "groupId": "food-events",
     "groupLabel": "Food & Events",
     "enabled": false,
-    "sortOrder": 11
+    "sortOrder": 11,
+    "questions": [
+      {
+        "key": "requestDetails",
+        "label": "What would you like help with?",
+        "type": "textarea",
+        "required": true,
+        "options": null,
+        "min": null
+      },
+      {
+        "key": "date",
+        "label": "Preferred date",
+        "type": "date",
+        "required": false,
+        "options": null,
+        "min": null
+      }
+    ]
   },
   {
     "slug": "event-decorator",
@@ -93,7 +399,25 @@
     "groupId": "food-events",
     "groupLabel": "Food & Events",
     "enabled": false,
-    "sortOrder": 12
+    "sortOrder": 12,
+    "questions": [
+      {
+        "key": "requestDetails",
+        "label": "What would you like help with?",
+        "type": "textarea",
+        "required": true,
+        "options": null,
+        "min": null
+      },
+      {
+        "key": "date",
+        "label": "Preferred date",
+        "type": "date",
+        "required": false,
+        "options": null,
+        "min": null
+      }
+    ]
   },
   {
     "slug": "photographer",
@@ -101,7 +425,25 @@
     "groupId": "food-events",
     "groupLabel": "Food & Events",
     "enabled": false,
-    "sortOrder": 13
+    "sortOrder": 13,
+    "questions": [
+      {
+        "key": "requestDetails",
+        "label": "What would you like help with?",
+        "type": "textarea",
+        "required": true,
+        "options": null,
+        "min": null
+      },
+      {
+        "key": "date",
+        "label": "Preferred date",
+        "type": "date",
+        "required": false,
+        "options": null,
+        "min": null
+      }
+    ]
   },
   {
     "slug": "makeup-artist",
@@ -109,7 +451,25 @@
     "groupId": "personal-care",
     "groupLabel": "Beauty & Personal Care",
     "enabled": false,
-    "sortOrder": 14
+    "sortOrder": 14,
+    "questions": [
+      {
+        "key": "requestDetails",
+        "label": "What would you like help with?",
+        "type": "textarea",
+        "required": true,
+        "options": null,
+        "min": null
+      },
+      {
+        "key": "date",
+        "label": "Preferred date",
+        "type": "date",
+        "required": false,
+        "options": null,
+        "min": null
+      }
+    ]
   },
   {
     "slug": "hairstylist",
@@ -117,7 +477,25 @@
     "groupId": "personal-care",
     "groupLabel": "Beauty & Personal Care",
     "enabled": false,
-    "sortOrder": 15
+    "sortOrder": 15,
+    "questions": [
+      {
+        "key": "requestDetails",
+        "label": "What would you like help with?",
+        "type": "textarea",
+        "required": true,
+        "options": null,
+        "min": null
+      },
+      {
+        "key": "date",
+        "label": "Preferred date",
+        "type": "date",
+        "required": false,
+        "options": null,
+        "min": null
+      }
+    ]
   },
   {
     "slug": "barber",
@@ -125,7 +503,25 @@
     "groupId": "personal-care",
     "groupLabel": "Beauty & Personal Care",
     "enabled": false,
-    "sortOrder": 16
+    "sortOrder": 16,
+    "questions": [
+      {
+        "key": "requestDetails",
+        "label": "What would you like help with?",
+        "type": "textarea",
+        "required": true,
+        "options": null,
+        "min": null
+      },
+      {
+        "key": "date",
+        "label": "Preferred date",
+        "type": "date",
+        "required": false,
+        "options": null,
+        "min": null
+      }
+    ]
   },
   {
     "slug": "solar-check-up-and-repair",
@@ -133,6 +529,67 @@
     "groupId": "solar",
     "groupLabel": "Solar & Power",
     "enabled": false,
-    "sortOrder": 17
+    "sortOrder": 17,
+    "questions": [
+      {
+        "key": "issue",
+        "label": "What is happening with your system?",
+        "type": "textarea",
+        "required": true,
+        "options": null,
+        "min": null
+      },
+      {
+        "key": "systemType",
+        "label": "What do you have?",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Panels, inverter and batteries",
+          "Inverter and batteries only (no panels)",
+          "Not sure"
+        ],
+        "min": null
+      },
+      {
+        "key": "inverterSize",
+        "label": "Inverter size, if known",
+        "type": "text",
+        "required": false,
+        "options": null,
+        "min": null
+      },
+      {
+        "key": "batteryType",
+        "label": "Battery type, if known",
+        "type": "select",
+        "required": false,
+        "options": [
+          "Lithium",
+          "Lead-acid / tubular",
+          "Not sure"
+        ],
+        "min": null
+      },
+      {
+        "key": "safetyConcern",
+        "label": "Any signs of danger?",
+        "type": "select",
+        "required": true,
+        "options": [
+          "No",
+          "Yes: burning smell, sparks, heat or exposed wires"
+        ],
+        "min": null
+      },
+      {
+        "key": "date",
+        "label": "Preferred visit date",
+        "type": "date",
+        "required": true,
+        "options": null,
+        "min": null
+      }
+    ]
   }
 ]

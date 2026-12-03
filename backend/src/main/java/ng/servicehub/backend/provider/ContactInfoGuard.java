@@ -21,9 +21,14 @@ public final class ContactInfoGuard {
 	}
 
 	public static void check(String field, String text) {
-		if (text == null || text.isBlank()) return;
-		if (EMAIL.matcher(text).find() || PHONE.matcher(text).find() || LINK.matcher(text).find() || HANDLE.matcher(text).find()) {
+		if (containsContact(text)) {
 			throw ApiException.field(field, "Remove phone numbers, emails, links and social handles. Customers get your number after they connect.");
 		}
+	}
+
+	/** True if the text looks like it contains a phone number, email, link or social handle. */
+	public static boolean containsContact(String text) {
+		if (text == null || text.isBlank()) return false;
+		return EMAIL.matcher(text).find() || PHONE.matcher(text).find() || LINK.matcher(text).find() || HANDLE.matcher(text).find();
 	}
 }

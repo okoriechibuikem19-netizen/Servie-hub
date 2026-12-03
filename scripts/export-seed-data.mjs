@@ -4,11 +4,11 @@
 //   node scripts/export-seed-data.mjs
 //
 // Writes:
-//   backend/src/main/resources/catalog/categories.json  (read by migration V004)
+//   backend/src/main/resources/catalog/categories.json  (read by migrations V004 and V005)
 //   backend/src/main/resources/demo/providers.json      (read by DemoDataSeeder, local profile only)
 // Prices are converted from naira to kobo (whole numbers) here.
 import { mkdir, writeFile } from 'node:fs/promises'
-import { allServiceGroups } from '../src/data/categories.js'
+import { allServiceGroups, getRequestFields } from '../src/data/categories.js'
 import { enabledCategories } from '../src/data/serviceConfig.js'
 import { demoProviders } from '../src/data/demoData.js'
 
@@ -22,6 +22,8 @@ const categories = allServiceGroups.flatMap((group) => group.categories.map((nam
   groupLabel: group.label,
   enabled: enabledCategories.includes(name),
   sortOrder: ++order,
+  // The questions the request form asks for this category; the server validates answers against them.
+  questions: getRequestFields(name).map(({ key, label, type, required, options, min }) => ({ key, label, type, required: Boolean(required), options: options || null, min: min ?? null })),
 })))
 
 const providers = demoProviders.map((provider) => ({

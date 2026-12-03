@@ -101,7 +101,36 @@ Rules worth knowing:
 - **Verification is admin-only.** It is not part of the create/update body at all, so an artisan cannot mark themselves as checked.
 - **Images** go through the `ImageStorage` interface. `LocalDiskImageStorage` writes to `app.storage.local-dir` (default `./data/uploads`, git-ignored); a Cloudinary or S3 class can replace it later without touching the controllers.
 - **Demo artisans:** with `app.demo-data.enabled=true` (on in the `local` profile, off by default and in tests) the 12 fictional artisans from `src/main/resources/demo/providers.json` are added on startup as published profiles marked `demo`.
-- Categories and demo artisans are exported from the frontend data with `node scripts/export-seed-data.mjs` (run from the project root), so both sides use the same list.
+- Categories, their request questions and demo artisans are exported from the frontend data with `node scripts/export-seed-data.mjs` (run from the project root), so both sides use the same list.
+
+### Free requests (stage 3)
+
+| Method | Path | Who | Result |
+|---|---|---|---|
+| GET | `/connection-fee` | anyone | `{ amountKobo: 100000, currency: "NGN" }`, the server's price |
+| POST | `/requests` | logged in | Header `Idempotency-Key` (new per request) required. `201` with your request, `pending`. The same key again returns the first request with `200` and `Idempotent-Replayed: true`; the same key with different content is `409 IDEMPOTENCY_KEY_REUSED` |
+| GET | `/requests` | logged in | Your own requests, newest first |
+| GET | `/requests/{id}` | its customer or artisan | Customer view for the customer, locked view for the artisan, `404` for anyone else |
+| GET | `/providers/{id}/requests` | profile owner | The artisan's inbox (locked view); another account gets `403` |
+| POST | `/requests/{id}/provider-response` | its artisan | `{ "response": "available" \| "declined" }`. Free, only from `pending` |
+| POST | `/requests/{id}/cancel` | its customer | Only from `pending` or `available` |
+
+How it is kept safe:
+- **Private details live apart.** Name, phone, email and exact address go to `request_private_details`. Artisan-facing code only reads `service_requests`, and the locked DTO is built from that alone, so it cannot include them. Free-text answers containing a phone number, email or link are rejected (`answers.<key>`).
+- **Answers are checked against the category's questions** (required, select options, numbers, dates not in the past, unknown questions rejected).
+- **State changes are atomic:** one `findAndModify` with the allowed starting state in its filter, inside a transaction. Racing clicks: one wins, the others get `409 REQUEST_STATE_CONFLICT`. Repeating the same answer is harmless (`200`).
+- Requests to demo artisans are accepted but stay `pending`: demo profiles have no owner account to reply.
+
+### Notifications (email)
+
+The artisan is told about each new request, the customer about each reply. The notification is saved in `outbox_events` **in the same transaction** as the change, then sent every 5 seconds; failures are retried (1, 2, 4, 8 min), after 5 attempts it is marked `FAILED`. Emails contain no contact details, and recipient addresses are looked up at send time.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MAIL_MODE` | `log` | `log` writes emails to the server log only (development). `smtp` sends them |
+| `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | — | Your SMTP server (only for `smtp`) |
+| `MAIL_FROM` | `Service Hub <no-reply@servicehub.local>` | Sender |
+| `PUBLIC_URL` | `http://127.0.0.1:5173` | Where links in emails point |
 
 ### Errors
 
@@ -140,4 +169,4 @@ Branch on `code`, never on the text. The codes are:
 
 ## Database changes (migrations)
 
-Indexes are created in code on startup, before the server accepts requests. Each change is a numbered class in `src/main/java/ng/servicehub/backend/migration`, e.g. `V001UsersIndexes`. Applied versions are recorded in `schema_migrations`. Current migrations: `V001` users indexes, `V002` removes the old TECHNICIAN role, `V003` provider/catalog/work-image indexes, `V004` seeds categories. To change the database, add `V005…` with the next number. Never edit a migration that has already run, and make each one safe to run twice.
+Indexes are created in code on startup, before the server accepts requests. Each change is a numbered class in `src/main/java/ng/servicehub/backend/migration`, e.g. `V001UsersIndexes`. Applied versions are recorded in `schema_migrations`. Current migrations: `V001` users indexes, `V002` removes the old TECHNICIAN role, `V003` provider/catalog/work-image indexes, `V004` seeds categories, `V005` adds request questions to categories, `V006` request and notification indexes (unique idempotency key per customer). To change the database, add `V007…` with the next number. Never edit a migration that has already run, and make each one safe to run twice.

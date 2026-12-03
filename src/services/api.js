@@ -1,13 +1,16 @@
 import { getCurrentUser, requireCurrentUser, USE_MOCK } from './auth.js'
 // Real API for artisan profiles, search and work images (VITE_USE_MOCK=false).
-// Requests, payments and chat below are still mock until stage 3.
 import * as remote from './providerApi.js'
+// Real API for free requests: create, history, artisan inbox, reply, cancel (stage 3).
+// Payment, contacts and chat below are still mock until stages 4 and 5.
+import * as requestsRemote from './requestApi.js'
 import { states } from '../data/locations.js'
 import { demoBookings, demoProviders } from '../data/demoData.js'
 import { getRequestFields, categoryGroupFor } from '../data/categories.js'
 import { isCategoryEnabled } from '../data/serviceConfig.js'
 
 import { marketplaceConfig } from '../data/marketplaceConfig.js'
+const notYetOnServer = 'Paying the connection fee is not connected to the server yet. It arrives with the payments stage.'
 const BOOKINGS_KEY = 'service-hub-bookings-v1'
 const PROVIDERS_KEY = 'service-hub-providers-v1'
 const IMAGE_DB = 'service-hub-work-images-v1'
@@ -296,7 +299,8 @@ export function releaseWorkImageUrl(url) {
 
 export async function createBooking(payload) {
   const account = requireCurrentUser()
-  if (!USE_MOCK) await remote.ensureCached([payload.providerId])
+  // The server validates everything again; client checks below are mock-only.
+  if (!USE_MOCK) return requestsRemote.createRequest(payload)
   const provider = allProviders().find((item) => item.id === payload.providerId && item.published !== false)
   if (!provider) throw new Error('This provider is no longer available.')
   if (!payload.customerName?.trim() || !/^\+?[0-9\s()-]{8,18}$/.test(payload.phone?.trim() || '')) throw new Error('Enter your name and a valid phone number.')
@@ -395,19 +399,19 @@ function providerView(item) {
 }
 export async function getBookings({ customerId = getCustomerId() } = {}) {
   if (customerId !== getCustomerId()) throw new Error('This request belongs to another customer.')
-  if (!USE_MOCK) await remote.ensureCached(readBookings().map((item) => item.providerId))
+  if (!USE_MOCK) return requestsRemote.getRequests()
   return delay(readBookings().map(normalizeRequest).filter((item) => item.customerId === customerId).map(customerView))
 }
 export async function getBooking(id, { customerId = getCustomerId() } = {}) {
   requireCurrentUser()
+  if (!USE_MOCK) return requestsRemote.getRequest(id)
   const found = readBookings().find((item) => item.id === id)
-  if (!USE_MOCK && found) await remote.ensureCached([found.providerId])
   if (!found) return delay(null)
   const item = normalizeRequest(found); authorize(item, { role: 'customer', customerId })
   return delay(customerView(item))
 }
 export async function getProviderRequests(providerId) {
-  if (!USE_MOCK) await remote.ensureCached([providerId])
+  if (!USE_MOCK) { requireCurrentUser(); return requestsRemote.getProviderRequests(providerId) }
   const demo = requireRequestProvider(providerId)
   const accountId = getCustomerId()
   return delay(readBookings().map(normalizeRequest).filter((item) => item.providerId === providerId && (!demo || demoRequestVisible(item, accountId))).map(providerView))
@@ -426,6 +430,8 @@ function mutateRequest(id, operation) {
   return globalThis.navigator?.locks ? navigator.locks.request('service-hub-request-state', run) : run()
 }
 export async function respondToRequest(providerId, requestId, response) {
+  // The server finds the artisan from the session; providerId is not trusted.
+  if (!USE_MOCK) { requireCurrentUser(); return requestsRemote.respondToRequest(requestId, response) }
   const updated = await mutateRequest(requestId, (item) => {
     authorize(item, { role: 'provider', providerId })
     if (!['available', 'declined'].includes(response)) throw new Error('Choose an availability response.')
@@ -438,6 +444,7 @@ export async function respondToRequest(providerId, requestId, response) {
   return delay(providerView(updated))
 }
 export async function simulateConnectionPayment(requestId, { customerId = getCustomerId() } = {}) {
+  if (!USE_MOCK) throw new Error(notYetOnServer)
   if (!feeEnabled()) throw new Error('There is no connection fee. Contact opens when the artisan accepts.')
   let newlyConfirmed = false
   const updated = await mutateRequest(requestId, (item) => {
@@ -452,6 +459,10 @@ export async function simulateConnectionPayment(requestId, { customerId = getCus
 }
 export async function updateBookingStatus(id, status, { providerId, customerId = getCustomerId() } = {}) {
   if (providerId && ['available', 'declined'].includes(status)) return respondToRequest(providerId, id, status)
+  if (!USE_MOCK) {
+    if (status === 'cancelled' && !providerId) { requireCurrentUser(); return requestsRemote.cancelRequest(id) }
+    throw new Error('Agreeing the job opens after the connection fee is paid, which is not on the server yet.')
+  }
   const updated = await mutateRequest(id, (item) => {
     authorize(item, providerId ? { role: 'provider', providerId } : { role: 'customer', customerId })
     if (status === 'cancelled' && !providerId && ['pending', 'available'].includes(item.status)) return { ...item, status }
@@ -465,6 +476,7 @@ export async function updateBookingStatus(id, status, { providerId, customerId =
   return delay(providerId ? providerView(updated) : customerView(updated))
 }
 export async function getRequestContact(requestId, actor) {
+  if (!USE_MOCK) throw new Error(contactLockedMessage()) // nothing can be connected on the server before stage 4
   const item = findRequest(requestId); authorize(item, actor)
   if (!hasConnection(item)) throw new Error(contactLockedMessage())
   if (actor.role === 'provider') return delay({ name: item.customerName, phone: item.phone || '', email: item.email || '', address: item.address || '' })
@@ -472,11 +484,13 @@ export async function getRequestContact(requestId, actor) {
   return delay({ name: provider.name, phone: provider.phone || '', email: provider.email || '' })
 }
 export async function getRequestMessages(requestId, actor) {
+  if (!USE_MOCK) throw new Error(chatLockedMessage())
   const item = findRequest(requestId); authorize(item, actor)
   if (!hasConnection(item)) throw new Error(chatLockedMessage())
   return delay(item.messages)
 }
 export async function sendRequestMessage(requestId, actor, text) {
+  if (!USE_MOCK) throw new Error(chatLockedMessage())
   const body = String(text || '').trim()
   if (!body || body.length > 2000) throw new Error('Write a message between 1 and 2,000 characters.')
   const updated = await mutateRequest(requestId, (item) => {
@@ -487,6 +501,7 @@ export async function sendRequestMessage(requestId, actor, text) {
   return delay(updated.messages)
 }
 export async function requestConnectionRefund(requestId, reason, { customerId = getCustomerId() } = {}) {
+  if (!USE_MOCK) throw new Error(notYetOnServer)
   if (!feeEnabled()) throw new Error('There is no connection fee to refund. Use Contact us for help with this request.')
   if (String(reason || '').trim().length < 10) throw new Error('Explain what happened in at least 10 characters.')
   const updated = await mutateRequest(requestId, (item) => {

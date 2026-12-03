@@ -27,4 +27,9 @@ public class CategoryService {
 	public boolean isEnabled(String name) {
 		return name != null && enabledNames().contains(name);
 	}
+
+	/** The enabled category with this name, if any. */
+	public java.util.Optional<Category> enabledByName(String name) {
+		return enabled().stream().filter(c -> c.name().equals(name)).findFirst();
+	}
 }

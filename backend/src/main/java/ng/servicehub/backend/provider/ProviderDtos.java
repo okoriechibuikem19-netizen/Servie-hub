@@ -90,7 +90,7 @@ public final class ProviderDtos {
 			Long startingPriceKobo, List<ServiceView> services, List<WorkView> work, boolean idChecked, boolean guarantorChecked,
 			boolean referencesChecked, Double rating, int reviewCount, int jobsCompleted, boolean demo) {
 
-		static PublicProfile from(ProviderProfile p) {
+		public static PublicProfile from(ProviderProfile p) {
 			ProviderProfile.Verification v = p.getVerification();
 			return new PublicProfile(p.getId(), p.getDisplayName(), p.getPrimaryCategory(), List.copyOf(p.getCategories()), p.getBio(),
 					p.getExperienceYears(), p.getState(), p.getBaseArea(), List.copyOf(p.getServiceAreas()), p.getAvailability(),

@@ -1,0 +1,143 @@
+package ng.servicehub.backend.notification;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
+
+import ng.servicehub.backend.notification.EmailSender.EmailMessage;
+import ng.servicehub.backend.user.User;
+import ng.servicehub.backend.user.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+/**
+ * Sends queued notifications every few seconds.
+ *
+ * Each event is "claimed" with findAndModify (PENDING → SENDING) so two
+ * servers, or two runs, never send the same email. A claim that is never
+ * finished (server crashed mid-send) expires after two minutes and is retried.
+ * Failures retry with a growing delay; after 5 attempts the event is FAILED
+ * and stays in the collection for someone to look at.
+ */
+@Component
+public class OutboxDispatcher {
+
+	private static final Logger log = LoggerFactory.getLogger(OutboxDispatcher.class);
+	private static final int MAX_ATTEMPTS = 5;
+	private static final Duration CLAIM_TIMEOUT = Duration.ofMinutes(2);
+
+	private final MongoTemplate mongo;
+	private final UserRepository users;
+	private final EmailSender sender;
+	private final Clock clock;
+	private final String publicUrl;
+
+	public OutboxDispatcher(MongoTemplate mongo, UserRepository users, EmailSender sender, Clock clock,
+			@Value("${app.public-url}") String publicUrl) {
+		this.mongo = mongo;
+		this.users = users;
+		this.sender = sender;
+		this.clock = clock;
+		this.publicUrl = publicUrl.replaceAll("/+$", "");
+	}
+
+	@Scheduled(fixedDelayString = "${app.notifications.poll-interval:5s}")
+	public void scheduled() {
+		dispatchDue();
+	}
+
+	/** Sends everything that is due. Returns how many emails were handed to the sender. */
+	public int dispatchDue() {
+		int sent = 0;
+		for (int i = 0; i < 50; i++) {
+			OutboxEvent event = claimNext();
+			if (event == null) break;
+			if (deliver(event)) sent++;
+		}
+		return sent;
+	}
+
+	private OutboxEvent claimNext() {
+		Instant now = clock.instant();
+		Query due = Query.query(new Criteria().orOperator(
+				Criteria.where("status").is(OutboxEvent.PENDING).and("nextAttemptAt").lte(now),
+				Criteria.where("status").is(OutboxEvent.SENDING).and("lockedUntil").lt(now)));
+		Update claim = new Update().set("status", OutboxEvent.SENDING).set("lockedUntil", now.plus(CLAIM_TIMEOUT)).inc("attempts", 1);
+		return mongo.findAndModify(due, claim, FindAndModifyOptions.options().returnNew(true), OutboxEvent.class);
+	}
+
+	private boolean deliver(OutboxEvent event) {
+		User recipient = users.findById(event.recipientAccountId()).orElse(null);
+		if (recipient == null) {
+			finish(event, OutboxEvent.FAILED, "recipient account no longer exists");
+			return false;
+		}
+		try {
+			sender.send(compose(event, recipient));
+			finish(event, OutboxEvent.SENT, null);
+			return true;
+		}
+		catch (RuntimeException ex) {
+			// Never log the address or message body here, only what went wrong.
+			String reason = ex.getClass().getSimpleName() + ": " + String.valueOf(ex.getMessage());
+			reason = reason.length() > 300 ? reason.substring(0, 300) : reason;
+			boolean giveUp = event.attempts() >= MAX_ATTEMPTS;
+			log.warn("Notification {} ({}) attempt {} failed{}: {}", event.id(), event.type(), event.attempts(), giveUp ? ", giving up" : "", reason);
+			if (giveUp) {
+				finish(event, OutboxEvent.FAILED, reason);
+			}
+			else {
+				Duration wait = Duration.ofMinutes(1L << Math.min(event.attempts() - 1, 5)); // 1, 2, 4, 8 minutes…
+				mongo.updateFirst(Query.query(Criteria.where("_id").is(event.id())), new Update().set("status", OutboxEvent.PENDING)
+						.set("nextAttemptAt", clock.instant().plus(wait)).unset("lockedUntil").set("lastError", reason), OutboxEvent.class);
+			}
+			return false;
+		}
+	}
+
+	private void finish(OutboxEvent event, String status, String error) {
+		Update update = new Update().set("status", status).unset("lockedUntil");
+		if (OutboxEvent.SENT.equals(status)) update.set("sentAt", clock.instant());
+		if (error != null) update.set("lastError", error);
+		mongo.updateFirst(Query.query(Criteria.where("_id").is(event.id())), update, OutboxEvent.class);
+	}
+
+	/** The email text. Only safe facts: no customer or artisan contact details. */
+	EmailMessage compose(OutboxEvent event, User recipient) {
+		Map<String, String> p = event.payload();
+		String greeting = "Hello " + firstName(recipient.getFullName()) + ",\n\n";
+		String footer = "\n\nService Hub\n(You get this email because you use Service Hub in Lagos.)";
+		return switch (event.type()) {
+			case OutboxEvent.NEW_REQUEST -> new EmailMessage(recipient.getEmail(),
+					"New " + p.get("category") + " request in " + p.get("area"),
+					greeting + "A customer has asked for \"" + p.get("service") + "\" in " + p.get("area") + ".\n"
+							+ "Replying is free. Tell them if you are available:\n" + publicUrl + "/provider" + footer);
+			case OutboxEvent.PROVIDER_REPLY -> {
+				boolean available = "available".equals(p.get("response"));
+				yield new EmailMessage(recipient.getEmail(),
+						p.get("providerName") + (available ? " is available" : " can't take your request"),
+						greeting + (available
+								? p.get("providerName") + " is available for your " + p.get("category") + " request.\n"
+										+ "Connect for the fee to get each other's numbers and chat:\n"
+								: p.get("providerName") + " is not available for your " + p.get("category") + " request. You paid nothing.\n"
+										+ "You can ask another artisan:\n")
+								+ publicUrl + "/booking-confirmation/" + p.get("requestId") + footer);
+			}
+			default -> throw new IllegalStateException("Unknown notification type " + event.type());
+		};
+	}
+
+	private static String firstName(String fullName) {
+		if (fullName == null || fullName.isBlank()) return "there";
+		return fullName.trim().split("\\s+")[0];
+	}
+}
