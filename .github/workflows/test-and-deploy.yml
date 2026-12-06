@@ -1,0 +1,121 @@
+# Every push: frontend and backend tests (and a Docker build check).
+# Push to main: when ALL of them pass, deploy the backend (Render) and then the
+# frontend (Vercel). If any test fails, nothing is deployed.
+#
+# Repository secrets (GitHub → Settings → Secrets and variables → Actions):
+#   RENDER_DEPLOY_HOOK_URL   Render service → Settings → Deploy Hook
+#   VERCEL_TOKEN             vercel.com → Account Settings → Tokens
+#   VERCEL_ORG_ID            from .vercel/project.json after `npx vercel link`
+#   VERCEL_PROJECT_ID        from .vercel/project.json after `npx vercel link`
+# Repository variable (same page, "Variables" tab), optional:
+#   API_HEALTH_URL           e.g. https://servicehub-api.onrender.com/health
+# Until the secrets exist, the deploy job says so and skips; tests still run.
+name: Test and deploy
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  frontend:
+    name: Frontend (lint, unit tests, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  backend:
+    name: Backend (all tests, real MongoDB in Docker)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      # Testcontainers starts MongoDB 8 as a replica set (transactions), like Atlas.
+      - run: ./mvnw -B test
+      - name: Keep test reports if something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-reports
+          path: backend/target/surefire-reports
+          retention-days: 7
+
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build --tag servicehub-api:ci backend
+
+  deploy:
+    name: Deploy (main only, after all tests pass)
+    needs: [frontend, backend, docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      API_HEALTH_URL: ${{ vars.API_HEALTH_URL }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Deploy backend to Render (this exact commit)
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "::notice::RENDER_DEPLOY_HOOK_URL is not set; backend deploy skipped."
+            exit 0
+          fi
+          # The hook URL contains a secret key: never echo it.
+          curl --fail --silent --show-error --output /dev/null -X POST "${RENDER_DEPLOY_HOOK_URL}&ref=${GITHUB_SHA}"
+          echo "Render deploy started for ${GITHUB_SHA}."
+
+      - name: Wait until the backend answers /health
+        if: env.API_HEALTH_URL != ''
+        run: |
+          # Render builds the Docker image (~5-10 min on the free plan), then
+          # switches over only when /health says UP. Wait up to 20 minutes.
+          for i in $(seq 1 80); do
+            if curl --fail --silent --max-time 20 "$API_HEALTH_URL" | grep -q '"UP"'; then echo "Backend is up."; exit 0; fi
+            sleep 15
+          done
+          echo "::warning::Backend did not report UP within 20 minutes; check the Render dashboard."
+
+      - uses: actions/setup-node@v5
+        if: env.VERCEL_TOKEN != ''
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Deploy frontend to Vercel (production)
+        run: |
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "::notice::Vercel secrets are not set; frontend deploy skipped."
+            exit 0
+          fi
+          npx --yes vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest build --prod --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN"
