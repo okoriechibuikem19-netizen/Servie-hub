@@ -1,6 +1,7 @@
 import { AuthProvider } from './context/AuthContext.jsx'
 import RequireAuth from './components/RequireAuth.jsx'
-import DemoProviderWorkspace from './pages/DemoProviderWorkspace.jsx'
+import { lazy, Suspense } from 'react'
+import { USE_MOCK } from './services/auth.js'
 import { RegisterPage, LoginPage } from './pages/AuthPages.jsx'
 import ContactPage from './pages/ContactPage.jsx'
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
@@ -16,6 +17,11 @@ import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/
 import { PrivacyPage, TermsPage } from './pages/LegalPages.jsx'
 import AdminSupportPage from './pages/AdminSupportPage.jsx'
 import { AdminArtisans, AdminLayout, AdminMessages, AdminOverview, AdminPhotos, AdminReviews } from './pages/AdminPages.jsx'
+
+// The demo artisan workspace is a browser-only role simulation. It is not even
+// registered in builds that use the real API (every production build), and its
+// code is a separate chunk that such builds never load.
+const DemoProviderWorkspace = USE_MOCK ? lazy(() => import('./pages/DemoProviderWorkspace.jsx')) : null
 
 export default function App() {
   return (
@@ -38,7 +44,7 @@ export default function App() {
           <Route path="/booking-confirmation/:id" element={<BookingConfirmationPage />} />
           <Route path="/bookings" element={<BookingsPage />} />
           <Route path="/provider" element={<ProviderWorkspacePage />} />
-          <Route path="/demo-provider" element={<DemoProviderWorkspace />} />
+          {DemoProviderWorkspace && <Route path="/demo-provider" element={<Suspense fallback={<p className="page-shell">Loading…</p>}><DemoProviderWorkspace /></Suspense>} />}
           <Route path="/join-provider" element={<JoinProviderPage />} />
           <Route path="/demo-checkout/:reference" element={<DemoCheckoutPage />} />
           <Route path="/payment-return" element={<PaymentReturnPage />} />

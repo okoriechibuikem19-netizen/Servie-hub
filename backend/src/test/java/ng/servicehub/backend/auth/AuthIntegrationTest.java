@@ -349,10 +349,49 @@ class AuthIntegrationTest {
 	@Test
 	void healthEndpointIsPublicAndUnknownPathsReturnJson404() {
 		ApiClient client = new ApiClient(port, jsonMapper);
-		assertThat(client.get("/actuator/health").json()).containsEntry("status", "UP");
+		// Render's health check: /health, with no details. No other actuator endpoint exists.
+		assertThat(client.get("/health").json()).containsOnlyKeys("status").containsEntry("status", "UP");
+		assertThat(client.get("/actuator/health").status()).isNotEqualTo(200);
+		assertThat(client.get("/info").status()).isNotEqualTo(200);
+		assertThat(client.get("/env").status()).isNotEqualTo(200);
 
 		ApiClient.Result notFound = loggedIn("ada@example.com").get("/api/v1/nothing-here");
 		assertThat(notFound.status()).isEqualTo(404);
 		assertThat(notFound.json()).containsEntry("code", "NOT_FOUND");
+	}
+
+	@Test
+	void corsAllowsOnlyTheRealFrontend() throws Exception {
+		java.net.http.HttpClient http = java.net.http.HttpClient.newHttpClient();
+		java.util.function.Function<String, java.net.http.HttpResponse<String>> preflight = origin -> {
+			try {
+				return http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create("http://127.0.0.1:" + port + "/api/v1/auth/login"))
+						.method("OPTIONS", java.net.http.HttpRequest.BodyPublishers.noBody())
+						.header("Origin", origin).header("Access-Control-Request-Method", "POST")
+						.header("Access-Control-Request-Headers", "content-type,x-xsrf-token").build(),
+						java.net.http.HttpResponse.BodyHandlers.ofString());
+			}
+			catch (Exception ex) {
+				throw new IllegalStateException(ex);
+			}
+		};
+		// The default allowed origin is PUBLIC_URL (http://127.0.0.1:5173 in tests).
+		var allowed = preflight.apply("http://127.0.0.1:5173");
+		assertThat(allowed.statusCode()).isEqualTo(200);
+		assertThat(allowed.headers().firstValue("Access-Control-Allow-Origin")).hasValue("http://127.0.0.1:5173");
+		assertThat(allowed.headers().firstValue("Access-Control-Allow-Credentials")).hasValue("true");
+
+		var stranger = preflight.apply("https://evil.example");
+		assertThat(stranger.statusCode()).isEqualTo(403);
+		assertThat(stranger.headers().firstValue("Access-Control-Allow-Origin")).isEmpty();
+	}
+
+	@Test
+	@org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+	void logsMaskPersonalDataAndSecrets(org.springframework.boot.test.system.CapturedOutput output) {
+		org.slf4j.LoggerFactory.getLogger("ng.servicehub.backend.test").warn(
+				"to ada.obi@example.com, phone 08031234567 or +2348031234567, link https://x/reset?token=abcDEF123_-x, key sk_test_abc123, id 65f08031234567abcdef1234");
+		assertThat(output.getOut()).contains("to <email>, phone <phone> or <phone>, link https://x/reset?token=<hidden>, key sk_<hidden>, id 65f08031234567abcdef1234")
+				.doesNotContain("ada.obi@").doesNotContain("abcDEF123");
 	}
 }

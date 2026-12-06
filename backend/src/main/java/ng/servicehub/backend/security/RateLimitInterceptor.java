@@ -23,7 +23,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * Retry-After header.
  *
  * Also in place elsewhere: wrong passwords per email (LoginRateLimiter) and
- * chat messages per minute (ConversationService).
+ * chat messages per minute per conversation (ConversationService).
  *
  * Behind a proxy, set server.forward-headers-strategy (the prod profile does)
  * so the IP is the visitor's, not the proxy's.
@@ -52,6 +52,9 @@ public class RateLimitInterceptor implements HandlerInterceptor, WebMvcConfigure
 			new Rule("demo-payment", "POST", "/api/v1/demo-checkout/*/outcome", 30, Duration.ofHours(1), Key.ACCOUNT),
 			new Rule("webhook", "POST", "/api/v1/payments/webhook", 600, Duration.ofMinutes(1), Key.IP),
 			new Rule("contact-details", "GET", "/api/v1/requests/*/contact", 120, Duration.ofHours(1), Key.ACCOUNT),
+			// Chat: ConversationService also caps bursts per minute; this caps a whole hour across all chats.
+			new Rule("chat", "POST", "/api/v1/requests/*/messages", 200, Duration.ofHours(1), Key.ACCOUNT),
+			new Rule("job-status", "PATCH", "/api/v1/requests/*/job-status", 60, Duration.ofHours(1), Key.ACCOUNT),
 			new Rule("support", "POST", "/api/v1/requests/*/support", 5, Duration.ofDays(1), Key.ACCOUNT),
 			new Rule("contact-form", "POST", "/api/v1/contact", 5, Duration.ofHours(1), Key.IP),
 			new Rule("upload", "POST", "/api/v1/work-images", 60, Duration.ofHours(1), Key.ACCOUNT),

@@ -30,9 +30,17 @@ app:
     # Sending requests and creating an artisan profile need a confirmed email.
     require-verified-email: ${REQUIRE_VERIFIED_EMAIL:true}
   storage:
-    # Where uploaded work images are saved (local disk). Swap the ImageStorage
-    # implementation for Cloudinary/S3 in production.
+    # local      = files in local-dir (development; lost on every Render restart)
+    # cloudinary = private ("authenticated") images in Cloudinary; set CLOUDINARY_URL
+    provider: ${IMAGE_STORAGE:local}
     local-dir: ${UPLOAD_DIR:./data/uploads}
+    cloudinary:
+      url: ${CLOUDINARY_URL:}        # cloudinary://API_KEY:API_SECRET@CLOUD_NAME (Cloudinary dashboard)
+      folder: ${CLOUDINARY_FOLDER:servicehub/work-images}
+  cors:
+    # Other websites allowed to call the API with cookies (comma-separated, exact,
+    # never *). With the Vercel /api rewrite none is needed; defaults to PUBLIC_URL.
+    allowed-origins: ${ALLOWED_ORIGINS:${PUBLIC_URL:http://127.0.0.1:5173}}
   demo-data:
     # Adds the 12 fictional demo artisans (src/main/resources/demo/providers.json).
     # Never enable in production.
@@ -81,14 +89,19 @@ payments:
 management:
   health:
     mail:
-      enabled: false    # don't make /actuator/health depend on the mail server
+      enabled: false    # don't make /health depend on the mail server
   endpoints:
     web:
+      # Only one actuator endpoint, at /health (Render's health check). It answers
+      # {"status":"UP"} when the app and MongoDB work; never any details.
+      base-path: /
       exposure:
-        include: health,info
+        include: health
   endpoint:
     health:
       show-details: never
+      probes:
+        enabled: false   # no "groups" in the answer, just {"status":"UP"}
 
 ---
 # Local development over plain http://localhost: cookies cannot require HTTPS.
@@ -119,3 +132,20 @@ app:
     admin-mfa-required: true
   demo-data:
     enabled: false
+
+---
+# Free online DEMO (Render + Atlas + Vercel): production-grade security, but
+# simulated payments (or Paystack TEST keys) only, and fictional demo artisans
+# allowed. ProductionGuard checks this profile too, with demo rules.
+spring:
+  config:
+    activate:
+      on-profile: demo
+server:
+  forward-headers-strategy: framework   # behind Render's and Vercel's HTTPS proxies
+app:
+  security:
+    cookie-secure: true
+    admin-mfa-required: true
+  demo-data:
+    enabled: ${DEMO_DATA:true}          # the 12 fictional "Demo listing" artisans

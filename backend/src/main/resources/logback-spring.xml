@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Logs must not collect personal or payment data. Code already avoids logging it,
+  and as a safety net every line (and stack trace) outside the "local" profile is
+  masked here before it is written:
+    emails              ada@example.com      -> <email>
+    Nigerian phones     08031234567 / +2348031234567 -> <phone>
+    link tokens         ?token=abc123...      -> token=<hidden>   (reset / verify links)
+    Paystack keys       sk_test_... / sk_live_... -> sk_<hidden>
+  Locally (profile "local") nothing is masked, so the verify/reset links printed by
+  MAIL_MODE=log stay clickable.
+-->
+<configuration>
+  <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+  <springProfile name="local">
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+    <root level="INFO">
+      <appender-ref ref="CONSOLE"/>
+    </root>
+  </springProfile>
+
+  <springProfile name="!local">
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+      <encoder>
+        <charset>UTF-8</charset>
+        <pattern>%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %5p [%t] %logger{40} : %replace(%replace(%replace(%replace(%m){'[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.[A-Za-z]+', '&lt;email&gt;'}){'\+?234[789][01][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]\b|\b0[789][01][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]\b', '&lt;phone&gt;'}){'token=[A-Za-z0-9_-]+', 'token=&lt;hidden&gt;'}){'sk_(test|live)_[A-Za-z0-9]+', 'sk_&lt;hidden&gt;'}%n%replace(%wEx){'[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.[A-Za-z]+', '&lt;email&gt;'}</pattern>
+      </encoder>
+    </appender>
+    <root level="INFO">
+      <appender-ref ref="CONSOLE"/>
+    </root>
+  </springProfile>
+</configuration>
