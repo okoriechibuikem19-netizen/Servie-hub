@@ -25,7 +25,7 @@ cd "C:\Users\USER\Desktop\MyProjects\Chisom service hub\Service-hub\backend"
    ```
    The API is at http://localhost:8080. Check it with:
    ```powershell
-   Invoke-RestMethod http://localhost:8080/actuator/health
+   Invoke-RestMethod http://localhost:8080/health
    ```
 3. Run all tests. Docker must be running; a throwaway MongoDB container is started automatically.
    ```powershell
@@ -356,7 +356,8 @@ Counted per account (or per IP when logged out) in the `rate_limits` collection,
 | Contact us | 5 per hour per IP |
 | Upload a photo | 60 per hour per account |
 | Staff two-step codes | 10 per 15 min per account |
-| Chat | 20 messages per minute per person (in the chat service) |
+| Chat | 20 messages per minute per person (in the chat service), and 200 per hour per account |
+| Mark job status | 60 per hour per account |
 
 The wrong-password counter (`LoginRateLimiter`) is still per server; the shared login-per-IP limit above backs it up.
 
@@ -382,6 +383,20 @@ Run from the project root (needs Docker and the `servicehub-mongo` container):
 .\scripts\restore-drill.ps1 -Archive backups\servicehub-<date>.archive.gz
 ```
 `backup.ps1` makes a compressed `mongodump` archive in `backups\` (git-ignored). `restore-drill.ps1` restores it into a separate `servicehub_restore_check` database, compares every collection's count with the live one, prints `RESTORE DRILL PASSED` or `FAILED`, and deletes the check database; it never touches live data. `restore.ps1` really restores (stop the backend first; it asks you to type the database name). Also back up the uploads folder (`UPLOAD_DIR`), keep copies off the server, and run the drill regularly. In production, prefer your host's managed MongoDB backups and still run a restore drill.
+
+## Online demo (Render + Atlas + Vercel)
+
+Step by step in [../DEPLOYMENT.md](../DEPLOYMENT.md). What the backend adds for it:
+
+| Setting | What it does |
+|---|---|
+| `SPRING_PROFILES_ACTIVE=demo` | Production security (secure cookies, staff two-step login, rate limits, real client IP behind proxies) with **simulated payments or Paystack TEST keys only**. `ProductionGuard` refuses to start with a live key, local photo storage, a localhost database, or email confirmation without email. |
+| `IMAGE_STORAGE=cloudinary` + `CLOUDINARY_URL` | Work photos in Cloudinary as private ("authenticated") images, fetched by the server with a signed URL (`CloudinaryImageStorage`). Default `local` = disk. |
+| `ALLOWED_ORIGINS` | Websites allowed by CORS (comma-separated, never `*`). Default: `PUBLIC_URL`. Not needed when the frontend forwards `/api`. |
+| `DEMO_DATA` | Demo profile only: the 12 fictional "Demo listing" artisans (default true). |
+| `/health` | The only actuator endpoint, for Render's health check: `{"status":"UP"}`, no details. |
+| Logs | Outside `local`, emails, Nigerian phone numbers, link tokens and Paystack keys are masked in every log line (`logback-spring.xml`). |
+| `Dockerfile` | Multi-stage build; JVM sized for 512 MB. Backups of Atlas: `scripts/backup-atlas.ps1` / `restore-atlas.ps1`. |
 
 ## Security choices, briefly
 

@@ -10,6 +10,10 @@
 
 Service Hub by Origin Labs is an existing React/Vite marketplace prototype for local services across Nigeria: home repairs, learning, food and events, beauty and personal care. Search, provider profiles, multi-category onboarding, category-specific requests, booking history and provider listing management are preserved.
 
+## Online demo
+
+The free online demo (Vercel + Render + MongoDB Atlas + Cloudinary, simulated payments) is set up step by step in **[DEPLOYMENT.md](DEPLOYMENT.md)**: accounts, secrets, the 15-minute sleep and the "Waking up the server" notice, GitHub Actions (tests on every push, deploy only when green), live checks (`tests/live-check.mjs`), switching to real Paystack later, Atlas backups and monthly costs. In builds that use the real API, the demo artisan workspace (`/demo-provider`) does not exist.
+
 ## Run and verify
 
 `npm install`, then `npm run dev`. Use `npm run build` for the production bundle, `npm run lint` for static checks and `npm test` for the mock connection/access tests.
