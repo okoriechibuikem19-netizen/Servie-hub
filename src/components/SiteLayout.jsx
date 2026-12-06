@@ -6,6 +6,7 @@ import { getConnectionFee, resetDemoData } from '../services/api.js'
 import { USE_MOCK } from '../services/auth.js'
 import { resendVerification } from '../services/accountApi.js'
 import { brand } from '../config/brand.js'
+import ServerWakeBanner from './ServerWakeBanner.jsx'
 
 const YEAR = new Date().getFullYear()
 
@@ -65,6 +66,7 @@ export default function SiteLayout() {
         <button className="mobile-menu" type="button" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="main-nav">{menuOpen ? <X size={20} /> : <Menu size={20} />}</button>
       </div>
     </header>
+    {!USE_MOCK && <ServerWakeBanner />}
     {!USE_MOCK && user && !user.emailVerified && <VerifyEmailBanner email={user.email} />}
     <div id="content" tabIndex={-1}><Outlet key={user?.id || 'visitor'} /></div>
     <footer className="site-footer">

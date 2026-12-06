@@ -5,6 +5,16 @@ spring:
     # replicaSet=rs0 matches docker-compose.yml. Override with the MONGODB_URI
     # environment variable in other environments.
     uri: ${MONGODB_URI:mongodb://localhost:27018/servicehub?replicaSet=rs0}
+  mail:
+    # Host, port, username and password come from SPRING_MAIL_* variables.
+    # Only used when MAIL_MODE=smtp. On Render's FREE plan use port 2525
+    # (ports 25, 465 and 587 are blocked there).
+    properties:
+      "[mail.smtp.auth]": true
+      "[mail.smtp.starttls.enable]": true
+      "[mail.smtp.connectiontimeout]": 10000
+      "[mail.smtp.timeout]": 10000
+      "[mail.smtp.writetimeout]": 10000
   mvc:
     problemdetails:
       enabled: false  # we return our own ApiError JSON everywhere
@@ -143,6 +153,10 @@ spring:
       on-profile: demo
 server:
   forward-headers-strategy: framework   # behind Render's and Vercel's HTTPS proxies
+  tomcat:
+    threads:
+      max: 40          # 512 MB box: fewer threads, less memory (plenty for a demo)
+      min-spare: 4
 app:
   security:
     cookie-secure: true

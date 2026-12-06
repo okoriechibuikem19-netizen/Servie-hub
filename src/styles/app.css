@@ -593,3 +593,9 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 .legal-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
 .legal-table th, .legal-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; min-width: 140px; }
 .legal-table thead th { background: var(--surface); color: var(--text-2); }
+
+/* "Waking up the server" (free hosting cold start), see ServerWakeBanner.jsx */
+.wake-banner { position: sticky; top: 0; z-index: 30; display: flex; gap: 10px; align-items: center; justify-content: center; padding: 10px 16px; background: #E8F5EE; border-bottom: 1px solid #B7DFC8; color: #14532D; font-size: var(--text-sm); text-align: left; }
+.wake-spinner { flex: none; width: 16px; height: 16px; border: 2px solid #B7DFC8; border-top-color: #15803D; border-radius: 50%; animation: wake-spin 0.9s linear infinite; }
+@keyframes wake-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .wake-spinner { animation: none; border-top-color: #B7DFC8; } }

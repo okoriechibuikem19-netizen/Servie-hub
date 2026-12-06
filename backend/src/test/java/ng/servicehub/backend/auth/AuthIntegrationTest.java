@@ -390,8 +390,8 @@ class AuthIntegrationTest {
 	@org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
 	void logsMaskPersonalDataAndSecrets(org.springframework.boot.test.system.CapturedOutput output) {
 		org.slf4j.LoggerFactory.getLogger("ng.servicehub.backend.test").warn(
-				"to ada.obi@example.com, phone 08031234567 or +2348031234567, link https://x/reset?token=abcDEF123_-x, key sk_test_abc123, id 65f08031234567abcdef1234");
-		assertThat(output.getOut()).contains("to <email>, phone <phone> or <phone>, link https://x/reset?token=<hidden>, key sk_<hidden>, id 65f08031234567abcdef1234")
+				"to ada.obi@example.com (a***@example.com), phone 08031234567 or +2348031234567, link https://x/reset?token=abcDEF123_-x, key sk_test_abc123, id 65f08031234567abcdef1234");
+		assertThat(output.getOut()).contains("to <email> (<email>), phone <phone> or <phone>, link https://x/reset?token=<hidden>, key sk_<hidden>, id 65f08031234567abcdef1234")
 				.doesNotContain("ada.obi@").doesNotContain("abcDEF123");
 	}
 }

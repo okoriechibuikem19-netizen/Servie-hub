@@ -1,0 +1,51 @@
+# Render Blueprint for the Service Hub API (free online demo).
+# Render dashboard → New → Blueprint → pick this GitHub repository.
+#
+# Secrets are NOT in this file. Every "sync: false" variable is asked for in the
+# Render dashboard when the Blueprint is created (and can be changed later under
+# the service's Environment tab). See DEPLOYMENT.md for where each value comes from.
+services:
+  - type: web
+    name: servicehub-api            # becomes https://servicehub-api.onrender.com (or with a suffix if taken)
+    runtime: docker
+    plan: free                      # sleeps after 15 min without visitors; ~1 min to wake
+    region: frankfurt               # nearest Render region to Lagos; put the Atlas cluster in Europe too
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /health
+    # Deploys are started by GitHub Actions only after all tests pass
+    # (RENDER_DEPLOY_HOOK_URL), not on every push.
+    autoDeploy: false
+    envVars:
+      # Production-grade security, simulated payments (ProductionGuard checks this at startup).
+      - key: SPRING_PROFILES_ACTIVE
+        value: demo
+      - key: PAYMENTS_PROVIDER
+        value: simulated            # change to paystack + a sk_test_ key to try Paystack's test mode
+      - key: IMAGE_STORAGE
+        value: cloudinary
+      - key: MAIL_MODE
+        value: smtp
+      - key: SPRING_MAIL_PORT
+        value: "2525"               # Render free blocks 25/465/587
+      # ---- secrets and URLs: entered in the Render dashboard ----
+      - key: MONGODB_URI            # Atlas connection string (mongodb+srv://...)
+        sync: false
+      - key: PUBLIC_URL             # the Vercel address, e.g. https://servicehub-demo.vercel.app
+        sync: false
+      - key: CLOUDINARY_URL         # cloudinary://API_KEY:API_SECRET@CLOUD_NAME
+        sync: false
+      - key: MFA_ENCRYPTION_KEY     # 32 random bytes, base64 (DEPLOYMENT.md shows how)
+        sync: false
+      - key: SPRING_MAIL_HOST       # e.g. smtp-relay.brevo.com
+        sync: false
+      - key: SPRING_MAIL_USERNAME
+        sync: false
+      - key: SPRING_MAIL_PASSWORD
+        sync: false
+      - key: MAIL_FROM              # e.g. Service Hub <no-reply@yourdomain.ng> (a sender verified at the mail provider)
+        sync: false
+      - key: SUPPORT_EMAIL          # where support reviews and Contact us messages go
+        sync: false
+      - key: PAYSTACK_SECRET_KEY    # optional, TEST key only (sk_test_...); leave empty for simulated
+        sync: false

@@ -1,0 +1,9 @@
+target/
+data/
+backups/
+*.log
+.env
+.env.*
+.idea/
+.vscode/
+docker-compose.yml
