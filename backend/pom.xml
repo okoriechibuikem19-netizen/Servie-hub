@@ -58,6 +58,12 @@
       <artifactId>mongodb-spring-session</artifactId>
       <version>${mongodb-spring-session.version}</version>
     </dependency>
+    <!-- Work photos in Cloudinary (IMAGE_STORAGE=cloudinary); Render's own disk is wiped on restart. -->
+    <dependency>
+      <groupId>com.cloudinary</groupId>
+      <artifactId>cloudinary-http5</artifactId>
+      <version>2.3.0</version>
+    </dependency>
 
     <!-- Tests: JUnit, AssertJ, Spring test support, and a real MongoDB in Docker. -->
     <dependency>
