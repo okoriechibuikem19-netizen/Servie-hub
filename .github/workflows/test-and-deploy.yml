@@ -8,7 +8,7 @@
 #   VERCEL_ORG_ID            from .vercel/project.json after `npx vercel link`
 #   VERCEL_PROJECT_ID        from .vercel/project.json after `npx vercel link`
 # Repository variable (same page, "Variables" tab), optional:
-#   API_HEALTH_URL           e.g. https://servicehub-api.onrender.com/health
+#   API_HEALTH_URL           e.g. https://servicehub-api-38bt.onrender.com/health
 # Until the secrets exist, the deploy job says so and skips; tests still run.
 name: Test and deploy
 

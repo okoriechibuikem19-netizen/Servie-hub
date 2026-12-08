@@ -3,7 +3,7 @@
 //
 //   $env:SITE_URL="https://servicehub-demo.vercel.app"; node tests/live-check.mjs
 //
-// Optional: $env:API_URL="https://servicehub-api.onrender.com" (checks /health
+// Optional: $env:API_URL="https://servicehub-api-38bt.onrender.com" (checks /health
 // and CORS on the backend directly). $env:LIVE_EMAIL / $env:LIVE_PASSWORD use an
 // existing account; otherwise a throwaway account livecheck-<time>@example.com
 // is registered (example.com never receives mail, so nobody is emailed).

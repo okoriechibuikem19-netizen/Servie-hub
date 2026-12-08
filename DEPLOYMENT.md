@@ -88,7 +88,7 @@ Store it in a password manager. If it is lost, staff must set up their authentic
 
 ## 3. Backend on Render
 
-1. In `vercel.json`, the API address is `https://servicehub-api.onrender.com`. That is what Render will give you **if that name is free**. You confirm it in step 3.4.
+1. In `vercel.json`, the API address is `https://servicehub-api-38bt.onrender.com` (this demo's Render service; Render added `-38bt` because `servicehub-api` was taken). A new Render service gets its own address: you confirm it in step 3.4.
 2. Sign in at **render.com** with GitHub → **New → Blueprint** → choose your repository. Render reads `render.yaml` and shows the service `servicehub-api` (Free, Docker, Frankfurt, health check `/health`).
 3. It asks for each secret (`sync: false` in the file):
 
@@ -104,7 +104,7 @@ Store it in a password manager. If it is lost, staff must set up their authentic
    | `PAYSTACK_SECRET_KEY` | leave **empty** (simulated payments). To try Paystack's test mode later: a `sk_test_…` key and `PAYMENTS_PROVIDER=paystack` |
 
    Already set by `render.yaml`: `SPRING_PROFILES_ACTIVE=demo`, `PAYMENTS_PROVIDER=simulated`, `IMAGE_STORAGE=cloudinary`, `MAIL_MODE=smtp`, `SPRING_MAIL_PORT=2525`.
-4. **Apply**. The first build takes about 5–10 minutes (Maven inside Docker). Open the service: the address at the top is your **API URL**. If it is not exactly `https://servicehub-api.onrender.com`, change the destination in `vercel.json` to yours, then commit and push.
+4. **Apply**. The first build takes about 5–10 minutes (Maven inside Docker). Open the service: the address at the top is your **API URL**. If it is not exactly `https://servicehub-api-38bt.onrender.com`, change the destination in `vercel.json` to yours, then commit and push.
 5. Check: open `https://YOUR-API.onrender.com/health` → `{"status":"UP"}`.
    If the deploy fails, open **Logs**. A line starting `Refusing to start in the demo:` lists every setting that is missing or unsafe, in plain words.
 6. **Deploy hook** for GitHub Actions: service → **Settings → Deploy Hook** → copy the URL (it contains a secret key).
@@ -136,7 +136,7 @@ Store it in a password manager. If it is lost, staff must set up their authentic
 ```toml
 [[redirects]]
   from = "/api/*"
-  to = "https://servicehub-api.onrender.com/api/:splat"
+  to = "https://servicehub-api-38bt.onrender.com/api/:splat"
   status = 200
   force = true
 [[redirects]]
@@ -186,12 +186,12 @@ Until these exist, the deploy step just says "skipped" and the tests still run. 
 Your addresses (fill in):
 
 - Website: `https://servicehub-demo.vercel.app`
-- API (not for people, only for checks): `https://servicehub-api.onrender.com/health`
+- API (not for people, only for checks): `https://servicehub-api-38bt.onrender.com/health`
 
 **Automatic check** from your PC (25 checks: the site, security headers, `/api` forwarding, cookie flags, CSRF, log in, refresh, log out, `/health`, CORS). It registers a throwaway `livecheck-…@example.com` account (that address never receives mail), or uses yours if you set `LIVE_EMAIL`/`LIVE_PASSWORD`:
 
 ```powershell
-$env:SITE_URL="https://servicehub-demo.vercel.app"; $env:API_URL="https://servicehub-api.onrender.com"; node tests/live-check.mjs
+$env:SITE_URL="https://servicehub-demo.vercel.app"; $env:API_URL="https://servicehub-api-38bt.onrender.com"; node tests/live-check.mjs
 ```
 
 It ends with `All checks passed`. If the server was asleep, it waits for it first. I ran this same script against the backend in the demo profile, with the 512 MB memory settings, behind a local HTTPS proxy that forwards `/api` like Vercel does: every check passed. Once your URLs exist, I can run it against them.

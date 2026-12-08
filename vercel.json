@@ -6,7 +6,7 @@
   "outputDirectory": "dist",
   "git": { "deploymentEnabled": false },
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://servicehub-api.onrender.com/api/:path*" },
+    { "source": "/api/:path*", "destination": "https://servicehub-api-38bt.onrender.com/api/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [
