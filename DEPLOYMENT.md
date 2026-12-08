@@ -95,7 +95,7 @@ Store it in a password manager. If it is lost, staff must set up their authentic
    | Variable | Value |
    |---|---|
    | `MONGODB_URI` | the Atlas string from step 1 |
-   | `PUBLIC_URL` | the Vercel address you will use, e.g. `https://servicehub-demo.vercel.app` (decide the Vercel project name now; you can change this later) |
+   | `PUBLIC_URL` | the Vercel address you will use, e.g. `https://servicehub-demo-mauve.vercel.app` (decide the Vercel project name now; you can change this later) |
    | `CLOUDINARY_URL` | from step 2 |
    | `MFA_ENCRYPTION_KEY` | from step 0 |
    | `SPRING_MAIL_HOST`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | Brevo, step 2 |
@@ -122,7 +122,7 @@ Store it in a password manager. If it is lost, staff must set up their authentic
 
 1. Sign in at **vercel.com** with GitHub → **Add New → Project** → import the repository. Framework **Vite**, root directory `./` (the defaults; `vercel.json` sets the rest). Name the project to match the `PUBLIC_URL` you chose (e.g. `servicehub-demo`). **Deploy**.
 2. `vercel.json` does three jobs:
-   - **`/api/*` is forwarded to Render.** The browser only ever talks to `https://servicehub-demo.vercel.app`, so the login cookie and the CSRF cookie belong to that one site and work exactly as on your PC. No cross-site cookies, and CORS is not even needed.
+   - **`/api/*` is forwarded to Render.** The browser only ever talks to `https://servicehub-demo-mauve.vercel.app`, so the login cookie and the CSRF cookie belong to that one site and work exactly as on your PC. No cross-site cookies, and CORS is not even needed.
    - Every other path serves the React app, so a refresh on `/bookings` works.
    - Security headers for the site (Content-Security-Policy, HSTS, nosniff, Permissions-Policy allowing location only for this site).
 3. `vercel.json` turns off Vercel's own deploy-on-push (`"git": {"deploymentEnabled": false}`), so that only GitHub Actions deploys, and only after the tests pass. For that, link the project once on your PC:
@@ -185,13 +185,13 @@ Until these exist, the deploy step just says "skipped" and the tests still run. 
 
 Your addresses (fill in):
 
-- Website: `https://servicehub-demo.vercel.app`
+- Website: `https://servicehub-demo-mauve.vercel.app`
 - API (not for people, only for checks): `https://servicehub-api-38bt.onrender.com/health`
 
 **Automatic check** from your PC (25 checks: the site, security headers, `/api` forwarding, cookie flags, CSRF, log in, refresh, log out, `/health`, CORS). It registers a throwaway `livecheck-…@example.com` account (that address never receives mail), or uses yours if you set `LIVE_EMAIL`/`LIVE_PASSWORD`:
 
 ```powershell
-$env:SITE_URL="https://servicehub-demo.vercel.app"; $env:API_URL="https://servicehub-api-38bt.onrender.com"; node tests/live-check.mjs
+$env:SITE_URL="https://servicehub-demo-mauve.vercel.app"; $env:API_URL="https://servicehub-api-38bt.onrender.com"; node tests/live-check.mjs
 ```
 
 It ends with `All checks passed`. If the server was asleep, it waits for it first. I ran this same script against the backend in the demo profile, with the 512 MB memory settings, behind a local HTTPS proxy that forwards `/api` like Vercel does: every check passed. Once your URLs exist, I can run it against them.

@@ -1,7 +1,7 @@
 // Checks a DEPLOYED Service Hub (frontend on Vercel, /api forwarded to Render).
 // Run it from your computer after deploying:
 //
-//   $env:SITE_URL="https://servicehub-demo.vercel.app"; node tests/live-check.mjs
+//   $env:SITE_URL="https://servicehub-demo-mauve.vercel.app"; node tests/live-check.mjs
 //
 // Optional: $env:API_URL="https://servicehub-api-38bt.onrender.com" (checks /health
 // and CORS on the backend directly). $env:LIVE_EMAIL / $env:LIVE_PASSWORD use an

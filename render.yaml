@@ -37,7 +37,7 @@ services:
       # ---- secrets and URLs: entered in the Render dashboard ----
       - key: MONGODB_URI            # Atlas connection string (mongodb+srv://...)
         sync: false
-      - key: PUBLIC_URL             # the Vercel address, e.g. https://servicehub-demo.vercel.app
+      - key: PUBLIC_URL             # the Vercel address, e.g. https://servicehub-demo-mauve.vercel.app
         sync: false
       - key: CLOUDINARY_URL         # cloudinary://API_KEY:API_SECRET@CLOUD_NAME
         sync: false

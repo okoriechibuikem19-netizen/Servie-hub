@@ -58,7 +58,7 @@ class ProductionGuardTest {
 				.withProperty("app.mail.mode", "smtp")
 				.withProperty("spring.mail.host", "smtp-relay.brevo.com")
 				.withProperty("app.security.cookie-secure", "true")
-				.withProperty("app.public-url", "https://servicehub-demo.vercel.app")
+				.withProperty("app.public-url", "https://servicehub-demo-mauve.vercel.app")
 				.withProperty("app.security.admin-mfa-required", "true")
 				.withProperty("app.mfa.encryption-key", "c29tZS1yZWFsLTMyLWJ5dGUta2V5LWZvci10ZXN0cyE=")
 				.withProperty("app.storage.provider", "cloudinary")

@@ -51,7 +51,7 @@ public class ProductionGuard implements InitializingBean {
 		if ("paystack".equals(provider) && !key.startsWith("sk_test_")) p.add("The demo only accepts a Paystack TEST key (sk_test_...); real money is never taken in the demo");
 		if (env.getProperty("payments.paystack.allow-live", Boolean.class, false)) p.add("PAYSTACK_ALLOW_LIVE must be false in the demo");
 		if (!env.getProperty("app.security.cookie-secure", Boolean.class, true)) p.add("COOKIE_SECURE must be true (cookies only over HTTPS)");
-		if (!env.getProperty("app.public-url", "").startsWith("https://")) p.add("PUBLIC_URL must be the https:// address of the frontend (e.g. https://servicehub-demo.vercel.app)");
+		if (!env.getProperty("app.public-url", "").startsWith("https://")) p.add("PUBLIC_URL must be the https:// address of the frontend (e.g. https://servicehub-demo-mauve.vercel.app)");
 		if (!env.getProperty("app.security.admin-mfa-required", Boolean.class, true)) p.add("app.security.admin-mfa-required must be true (two-step login for staff)");
 		if (env.getProperty("app.mfa.encryption-key", "").isBlank()) p.add("MFA_ENCRYPTION_KEY is not set (32 random bytes, base64)");
 		if (env.getProperty("app.rate-limits.enabled", Boolean.class, true) == Boolean.FALSE) p.add("app.rate-limits.enabled must be true");
