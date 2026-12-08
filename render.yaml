@@ -24,8 +24,14 @@ services:
         value: simulated            # change to paystack + a sk_test_ key to try Paystack's test mode
       - key: IMAGE_STORAGE
         value: cloudinary
+      # No email provider yet: emails are only written to the log, and new
+      # accounts don't need to confirm their email. When Brevo is set up
+      # (DEPLOYMENT.md step 2): MAIL_MODE=smtp, REQUIRE_VERIFIED_EMAIL=true,
+      # and fill in the SPRING_MAIL_* values below.
       - key: MAIL_MODE
-        value: smtp
+        value: log
+      - key: REQUIRE_VERIFIED_EMAIL
+        value: "false"
       - key: SPRING_MAIL_PORT
         value: "2525"               # Render free blocks 25/465/587
       # ---- secrets and URLs: entered in the Render dashboard ----
