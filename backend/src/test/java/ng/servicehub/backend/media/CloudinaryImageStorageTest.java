@@ -29,4 +29,18 @@ class CloudinaryImageStorageTest {
 	void aMissingAccountStopsStartup() {
 		assertThatThrownBy(() -> new CloudinaryImageStorage("", "x")).hasMessageContaining("CLOUDINARY_URL");
 	}
+
+	@Test
+	void spacesPastedIntoTheUrlAreIgnored() {
+		CloudinaryImageStorage pasted = new CloudinaryImageStorage(" cloudinary://123: fake-secret@demo-cloud\n", "x");
+		assertThat(pasted.signedUrl("0b6f9c1e-1111-2222-3333-444455556666", "jpg")).contains("/demo-cloud/");
+	}
+
+	@Test
+	void aBrokenUrlStopsStartupWithoutPrintingTheSecret() {
+		assertThatThrownBy(() -> new CloudinaryImageStorage("cloudinary://123:fake^secret@demo-cloud", "x"))
+				.hasMessageContaining("CLOUDINARY_URL")
+				.hasNoCause()
+				.message().doesNotContain("fake");
+	}
 }

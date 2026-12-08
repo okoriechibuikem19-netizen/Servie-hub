@@ -47,7 +47,16 @@ public class CloudinaryImageStorage implements ImageStorage {
 		if (url == null || url.isBlank()) {
 			throw new IllegalStateException("IMAGE_STORAGE=cloudinary needs CLOUDINARY_URL (cloudinary://API_KEY:API_SECRET@CLOUD_NAME)");
 		}
-		this.cloudinary = new Cloudinary(url);
+		// Spaces or line breaks sneak in when the value is pasted into a dashboard.
+		// None are valid inside the URL, so drop them instead of failing.
+		String cleaned = url.replaceAll("\\s+", "");
+		try {
+			this.cloudinary = new Cloudinary(cleaned);
+		} catch (RuntimeException e) {
+			// Never pass on the SDK's error: its message contains the whole URL,
+			// API secret included, and would end up in the host's logs.
+			throw new IllegalStateException("CLOUDINARY_URL is not a valid cloudinary://API_KEY:API_SECRET@CLOUD_NAME address");
+		}
 		this.cloudinary.config.secure = true;
 		this.cloudinary.config.analytics = false; // no SDK tracking parameter on URLs
 		this.folder = folder.replaceAll("^/+|/+$", "");
